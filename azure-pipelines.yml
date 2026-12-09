@@ -26,7 +26,7 @@ pr:
 
 variables:
   Major: 1
-  Minor: 2
+  Minor: 3
   buildConfiguration: Release
   solution: CarRentals.sln
   carRentalApiProject: backend/CarRental.Api/CarRental.Api.csproj

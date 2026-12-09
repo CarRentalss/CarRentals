@@ -32,7 +32,9 @@ CarRental DB (Azure SQL) <-------------------------------+
 - Wniosek o wynajem jest przetwarzany asynchronicznie: Car Rental API zapisuje go jako Pending, odpowiada 202 i wysyła wiadomość na kolejkę `rental-requests`. CarRental.Worker sprawdza dostępność auta w transakcji, ustawia Confirmed albo Rejected i wysyła mail. Broker w tym czasie odpytuje status.
 - Car Rental API wysyła telemetrię do Application Insights, gdy jest ustawione `APPLICATIONINSIGHTS_CONNECTION_STRING`. Broker robi to samo (też `UseAzureMonitor`, audyt idzie przez zwykły log). Lokalnie i w testach tej zmiennej nie ma, więc nic nie jest wysyłane.
 
-Diagram komponentów z podziałem na KM2 i KM3: [docs/architecture.md](docs/architecture.md). Diagram ER obu baz: [docs/er-diagram.md](docs/er-diagram.md). Decyzje i ryzyka: [docs/decisions-risks-km2.md](docs/decisions-risks-km2.md).
+Diagram komponentów z podziałem na KM2 i KM3: [docs/architecture.md](docs/architecture.md). Diagram ER obu baz: [docs/er-diagram.md](docs/er-diagram.md). Decyzje i ryzyka: [docs/decisions-risks-km2.md](docs/decisions-risks-km2.md), [docs/decisions-risks-km3.md](docs/decisions-risks-km3.md). Pytania do prowadzącego: [docs/unknowns-questions-km3.md](docs/unknowns-questions-km3.md).
+
+Stan na KM3 (10.12.2026): maile, Blob, Service Bus z Workerem, audyt z App Insights, czyszczenie starych ofert, panel pracownika z potwierdzeniem zwrotu i "Moje wypożyczenia" są w kodzie i wdrożone. Otwarte: integracja z API prowadzącego i drugiej grupy (gotowa konfiguracją, czeka na dane), Test Plan w ADO (licencja), faktura PDF przeniesiona na KM4. Wersja pipeline to teraz 1.3.N.
 
 ## Struktura repo
 
