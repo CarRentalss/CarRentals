@@ -24,6 +24,8 @@
     <!-- Application Insights przez OpenTelemetry, włączane tylko gdy jest APPLICATIONINSIGHTS_CONNECTION_STRING -->
     <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.*" />
     <!-- SqlClient ciągnie podatną wersję Pkcs (ta sama sprawa co w CarRental.Api), wymuszamy poprawioną -->
+    <!-- Przechodnia Microsoft.Bcl.Cryptography 10.0.2 ma podatnosc (GHSA-jhxf-6qff-p2jg), wymuszamy poprawiona -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="$(BclCryptographyVersion)" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="$(PkcsVersion)" />
     <PackageReference Include="System.Security.Cryptography.Xml" Version="$(CryptoXmlVersion)" />
   </ItemGroup>

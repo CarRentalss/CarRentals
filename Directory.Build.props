@@ -17,6 +17,8 @@
     <AzureServiceBusVersion Condition="'$(AzureServiceBusVersion)' == ''">7.*</AzureServiceBusVersion>
     <AzureEmailVersion Condition="'$(AzureEmailVersion)' == ''">1.*</AzureEmailVersion>
 
+    <!-- Microsoft.Bcl.Cryptography: przechodnio przychodzi 10.0.2 z podatnoscia GHSA-jhxf-6qff-p2jg, wymuszamy poprawiona -->
+    <BclCryptographyVersion Condition="'$(BclCryptographyVersion)' == ''">10.0.*</BclCryptographyVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
