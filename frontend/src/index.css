@@ -21,7 +21,7 @@
   --warn: #7a4b00;
   --warn-tint: #fdf5e6;
 
-  --serif: 'Bodoni Moda Variable', 'Bodoni 72', Didot, Georgia, serif;
+  --serif: 'Public Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --sans: 'Public Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 
   --radius: 2px;
@@ -58,7 +58,7 @@ h2,
 h3 {
   font-family: var(--serif);
   font-optical-sizing: auto;
-  font-weight: 500;
+  font-weight: 650;
   color: var(--ink);
   text-wrap: balance;
   margin: 0 0 0.5em;
