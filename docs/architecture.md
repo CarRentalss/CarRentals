@@ -82,7 +82,8 @@ flowchart TB
 - Blob Storage (`stcarrentalsjkm`): załączniki zwrotu w prywatnym kontenerze `attachments` (`BlobFileStorage` za interfejsem `IFileStorage`, plik wychodzi tylko przez API z rolą Employee), zdjęcia aut w kontenerze `cars` z publicznym odczytem. W bazie jest nazwa pliku, adres składa API z `Images:BaseUrl`.
 - Service Bus (`sb-carrentals-jkm`, Basic): Car Rental API po przyjęciu wniosku (202 Pending) wysyła `{"rentalId"}` na kolejkę `rental-requests`. CarRental.Worker (osobny App Service na tym samym planie) sprawdza w transakcji, czy auto jest we flocie i czy termin jest wolny, ustawia Confirmed albo Rejected i wysyła mail. Co minutę zbiera też wnioski, które czekają ponad 2 minuty. Bez Service Bus (lokalnie, testy) to samo robi `RentalConfirmationWorker` w procesie API. Kod potwierdzania jest jeden (`RentalConfirmationProcessor`), Worker linkuje pliki z CarRental.Api.
 - Maile przez Azure Communication Services Email (`acs-carrentals-jkm`, domena Azure managed): potwierdzenie albo odrzucenie wynajmu (Worker) i potwierdzenie zwrotu (API). Bez ustawień `LoggingEmailSender` (tylko log).
-- Faktura PDF w mailu po zwrocie jeszcze nie jest zrobiona.
+- Faktura PDF w mailu po zwrocie jest świadomie poza zakresem KM3 (decyzja 3 w docs/decisions-risks-km3.md), przeniesiona na KM4. Nie zmienia przepływu zwrotu.
+- API prowadzącego i drugiej grupy (szare pola "KM3" na diagramie) czekają na dane (adres, klucz, Swagger). Kod jest gotowy, włączenie to sama konfiguracja (docs/podpiecie-zewnetrznego-api.md).
 
 ## Gdzie są dane osobowe
 
