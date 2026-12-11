@@ -1,0 +1,47 @@
+# Decisions & risks (KM4, 17.12.2026)
+
+## Decyzja 1: testy E2E w Playwright, te same testy na mocku i na dev
+
+Kontekst: arkusz chce testów E2E dla co najmniej 3 funkcji. Prawdziwe E2E potrzebuje działającego Brokera, API i bazy, a tego przy PR nie mamy. Z kolei testy tylko po wdrożeniu łapią błąd za późno.
+
+Decyzja: testy są w `tests/e2e` (Playwright, Chromium) i chodzą w dwóch trybach z tym samym kodem. Przy każdym PR idą na zbudowanym React i udawanym Brokerze (`mock-broker.mjs`, auta i ceny z seeda). Po wdrożeniu z main idą jeszcze raz na prawdziwym dev (React, Broker API, Car Rental API, Azure SQL), adres w zmiennej `E2E_BASE_URL`. Pokryte funkcje: wyszukiwanie aut (filtry, stronicowanie), szczegóły auta z wyceną, dostęp i prywatność (strony po zalogowaniu, baner ciasteczek).
+
+Konsekwencje: PR nie przejdzie, jak zepsujemy coś w interfejsie. Etap E2E po Deploy pokazuje, czy wdrożona wersja naprawdę działa od przeglądarki do bazy. Scenariusze z logowaniem (wynajem, zwrot, panel pracownika) zostają w testach integracyjnych .NET, bo logowanie Entra w testach wymagałoby trzymania hasła w pipeline.
+
+## Decyzja 2: mail na każdym kroku wynajmu, wysyła go nasza wypożyczalnia
+
+Kontekst: opis projektu wymaga maila po potwierdzeniu wynajmu, po rozpoczęciu zwrotu i po jego zakończeniu. Trzeba było ustalić, która aplikacja je wysyła.
+
+Decyzja: maile wysyła Car Rental API i CarRental.Worker, a nie Broker, bo to wypożyczalnia zmienia status wynajmu i zna jego wynik. Na KM4 doszedł brakujący mail o przyjęciu zgłoszenia zwrotu. Razem są cztery: wynajem potwierdzony (z linkiem do strony wynajmów, gdy jest ustawione `Email:RentalsUrl`), wynajem odrzucony, zgłoszenie zwrotu przyjęte, zwrot potwierdzony (z fakturą PDF w załączniku). Idą przez Azure Communication Services Email na adres, który klient podał we wniosku. Wypożyczalnia dostaje kopię każdego z nich na swoją skrzynkę, gdy jest ustawione `Email:StaffAddress`. Zrobiliśmy to dekoratorem na `IEmailSender`, więc serwisy nie wiedzą o kopii.
+
+Konsekwencje: Broker nie potrzebuje własnej usługi mailowej. Problem z mailem nie cofa zmiany statusu, błąd trafia tylko do logu.
+
+## Decyzja 3: faktura PDF pisana ręcznie, bez biblioteki, zapis i wysyłka równolegle
+
+Kontekst: opis projektu wymaga faktury mailem po potwierdzeniu zwrotu. Na KM3 przesunęliśmy ją na KM4. Biblioteki do PDF (QuestPDF, iText) to nowa zależność, licencja do sprawdzenia i natywne pliki na Linuksie, a nasza faktura to jedna strona tekstu.
+
+Decyzja: `InvoicePdf` (backend/CarRental.Api/Invoices) sam składa plik PDF 1.4 z wbudowanymi fontami Helvetica. Polskie litery dostają własne kody w `/Differences`, bo nie mieszczą się w standardowym kodowaniu. Po potwierdzeniu zwrotu Car Rental API robi fakturę (ceny z oferty, netto i VAT 23% liczone z kwoty brutto), a potem równolegle (`Task.WhenAll`) zapisuje ją w magazynie plików i wysyła klientowi w mailu jako załącznik. Błąd faktury albo maila nie cofa zwrotu, trafia do logu.
+
+Konsekwencje: zero nowych paczek, faktura działa tak samo lokalnie i na Azure. Układ faktury jest prosty i przy bardziej złożonym dokumencie (logo, tabele na wiele stron) trzeba by jednak wziąć bibliotekę. Klucza faktury nie trzymamy w bazie, bo fakturę da się zawsze odtworzyć z wynajmu, a nowa kolumna to migracja na tydzień przed oddaniem. Maila z linkiem do wyników wyszukiwania nie robimy, wynik wyceny jest w aplikacji ważny 10 minut.
+
+## Decyzja 4: mail okresowy z przypomnieniem o zwrocie, bez nowej kolumny w bazie
+
+Arkusz oceny ma osobny punkt za maile wysyłane okresowo. Worker raz dziennie (domyślnie o 7:00 UTC, czyli o 8:00 u nas zimą) wysyła przypomnienie klientom, których potwierdzony wynajem kończy się jutro. Wynajmy po zgłoszeniu zwrotu, zakończone i odrzucone pomijamy, bo tam przypomnienie nie ma sensu.
+
+Dzień ostatniej wysyłki trzymamy w pamięci Workera, a nie w bazie. Nie chcieliśmy nowej kolumny i migracji tylko po to. Żeby restart Workera nie wysłał maili drugi raz, wysyłka rusza tylko w tej jednej ustawionej godzinie. Jak Worker zrestartuje się akurat w tej godzinie, klient może dostać przypomnienie dwa razy. Uznaliśmy, że to mniejsze zło niż brak przypomnienia.
+
+Godzinę zmienia `Worker__ReminderHourUtc` (wartość -1 wyłącza przypomnienia). Kto dostaje maila, decyduje `ReturnReminderService`, a testy sprawdzają to na zegarze testowym.
+
+## Decyzja 5: zdjęcia aut w proporcji 16:9 bez przycinania
+
+Zdjęcia w Blob Storage mają proporcje od 1,6:1 do 2:1. Wcześniej ramka miała 3:2 i `object-fit: cover`, więc przód i tył auta były ucięte. Teraz ramka ma 16:9 i `object-fit: contain`. Auto widać całe, a przy węższych zdjęciach zostaje wąski pasek tła.
+
+## Najważniejsze ryzyka
+
+| Ryzyko | Mitygacja |
+|---|---|
+| Do KM4 nie dostaliśmy adresu ani klucza API prowadzącego i drugiej grupy. Punkty za dwa obce API mogą przepaść. | Dostawca z konfiguracji (`ConfigurableHttpProvider`) jest gotowy i przetestowany na atrapie HTTP. Włączenie to jedno polecenie (`scripts/azure/enable-provider.sh`). Jak dane dojdą nawet w dniu oddania, podpinamy bez wdrożenia kodu. |
+| Maile idą z domeny Azure managed (`azurecomm.net`), więc mogą wpadać do spamu, a limit to kilkadziesiąt maili na godzinę. | Na demo podajemy we wniosku własny adres i sprawdzamy też spam. Limit wystarcza na demo i testy. Własna domena to zmiana samej konfiguracji ACS. |
+| Testy E2E po wdrożeniu zależą od Azure (zimny start App Service, sieć agenta). Czerwony etap E2E nie zawsze znaczy błąd w kodzie. | Jedna ponowna próba w CI, limit 60 sekund na test, raport HTML ze zrzutem ekranu jako artefakt. Te same testy przechodzą wcześniej na mocku, więc widać, czy problem jest w kodzie, czy w środowisku. |
+| Zapora Azure SQL wpuszcza tylko dodane adresy IP, a nasze adresy się zmieniają. | Aplikacje łączą się przez regułę dla usług Azure, więc demo nie zależy od zapory. Podgląd bazy z portalu wymaga dodania bieżącego IP, robimy to przed demo. |
+| Kredyt Azure for Students się kończy albo subskrypcja wygasa przed oceną. | Sprawdzamy stan kredytu przed demo. Plan B to `docker compose up` lokalnie, opisany w README. |

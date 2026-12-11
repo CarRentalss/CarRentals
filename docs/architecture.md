@@ -81,8 +81,8 @@ flowchart TB
 - API prowadzącego i API innej grupy podpinamy konfiguracją (`ConfigurableHttpProvider`, sekcje `Providers:Lecturer` i `Providers:OtherGroup`, włączane przez `Enabled`). Własny adapter `ICarRentalProvider` tylko wtedy, gdy mapowanie nie wystarczy. Opis: [podpiecie-zewnetrznego-api.md](podpiecie-zewnetrznego-api.md).
 - Blob Storage (`stcarrentalsjkm`): załączniki zwrotu w prywatnym kontenerze `attachments` (`BlobFileStorage` za interfejsem `IFileStorage`, plik wychodzi tylko przez API z rolą Employee), zdjęcia aut w kontenerze `cars` z publicznym odczytem. W bazie jest nazwa pliku, adres składa API z `Images:BaseUrl`.
 - Service Bus (`sb-carrentals-jkm`, Basic): Car Rental API po przyjęciu wniosku (202 Pending) wysyła `{"rentalId"}` na kolejkę `rental-requests`. CarRental.Worker (osobny App Service na tym samym planie) sprawdza w transakcji, czy auto jest we flocie i czy termin jest wolny, ustawia Confirmed albo Rejected i wysyła mail. Co minutę zbiera też wnioski, które czekają ponad 2 minuty. Bez Service Bus (lokalnie, testy) to samo robi `RentalConfirmationWorker` w procesie API. Kod potwierdzania jest jeden (`RentalConfirmationProcessor`), Worker linkuje pliki z CarRental.Api.
-- Maile przez Azure Communication Services Email (`acs-carrentals-jkm`, domena Azure managed): potwierdzenie albo odrzucenie wynajmu (Worker) i potwierdzenie zwrotu (API). Bez ustawień `LoggingEmailSender` (tylko log).
-- Faktura PDF w mailu po zwrocie jest świadomie poza zakresem KM3 (decyzja 3 w docs/decisions-risks-km3.md), przeniesiona na KM4. Nie zmienia przepływu zwrotu.
+- Maile przez Azure Communication Services Email (`acs-carrentals-jkm`, domena Azure managed): potwierdzenie albo odrzucenie wynajmu (Worker), przyjęcie zgłoszenia zwrotu i potwierdzenie zwrotu (API). Bez ustawień `LoggingEmailSender` (tylko log).
+- Faktura PDF w mailu po zwrocie jest świadomie poza zakresem KM3 (decyzja 3 w docs/decisions-risks-km3.md). Na KM4 jest zrobiona (decyzja 3 w docs/decisions-risks-km4.md). Nie zmienia przepływu zwrotu.
 - API prowadzącego i drugiej grupy (szare pola "KM3" na diagramie) czekają na dane (adres, klucz, Swagger). Kod jest gotowy, włączenie to sama konfiguracja (docs/podpiecie-zewnetrznego-api.md).
 
 ## Gdzie są dane osobowe
@@ -100,3 +100,12 @@ Jak mierzymy: DevTools, zakładka Network, czas `POST /api/v1/offers` na stronie
 
 - lokalnie: do uzupełnienia
 - Azure: do uzupełnienia (po pierwszym deployu)
+
+## KM4
+
+- Testy E2E (Playwright, `tests/e2e`): przy PR na zbudowanym React i mocku Brokera, po wdrożeniu na prawdziwym dev. Pipeline ma teraz etapy Build, Test, Deploy i E2E.
+- Mail o przyjęciu zgłoszenia zwrotu wysyła Car Rental API zaraz po zapisaniu statusu ReturnRequested. Klient dostaje więc wiadomość na każdym kroku: potwierdzenie albo odrzucenie, przyjęcie zgłoszenia zwrotu, potwierdzenie zwrotu.
+- Faktura PDF: po potwierdzeniu zwrotu `InvoicePdf` składa jednostronicowy PDF bez dodatkowej biblioteki. Zapis w magazynie plików (Blob na Azure) i mail z fakturą w załączniku idą równolegle.
+- Kopia maili dla wypożyczalni: z ustawieniem `Email:StaffAddress` dekorator `StaffCopyEmailSender` wysyła każdy mail drugi raz na skrzynkę pracownika, z dopiskiem, do kogo poszedł oryginał.
+- Mail okresowy: `ReturnReminderJob` w Workerze raz dziennie woła `ReturnReminderService`, który wysyła przypomnienie o zwrocie dzień przed końcem potwierdzonego wynajmu.
+- Diagram się nie zmienił, bo nie doszedł żaden nowy komponent. API prowadzącego i drugiej grupy dalej czekają na dane.

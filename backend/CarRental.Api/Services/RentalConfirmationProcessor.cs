@@ -4,6 +4,7 @@ using CarRental.Api.Domain;
 using CarRental.Api.Email;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace CarRental.Api.Services;
 
@@ -17,7 +18,8 @@ public sealed class RentalConfirmationProcessor(
     CarRentalDbContext db,
     IEmailSender emailSender,
     TimeProvider clock,
-    ILogger<RentalConfirmationProcessor> logger)
+    ILogger<RentalConfirmationProcessor> logger,
+    IOptions<EmailOptions>? emailOptions = null)
 {
     /// <summary>
     /// Sprawdza jeden wniosek: czy auto jest we flocie i czy termin jest wolny. Ustawia Confirmed albo Rejected
@@ -112,7 +114,7 @@ public sealed class RentalConfirmationProcessor(
     private async Task NotifyAsync(RentalEmailData data, CancellationToken cancellationToken)
     {
         var message = data.Status == RentalStatus.Confirmed
-            ? EmailTemplates.RentalConfirmed(data)
+            ? EmailTemplates.RentalConfirmed(data, emailOptions?.Value.RentalsUrl)
             : EmailTemplates.RentalRejected(data);
 
         try

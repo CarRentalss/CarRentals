@@ -18,4 +18,12 @@ public sealed class WorkerOptions
     /// <summary>Po ilu sekundach wniosek Pending uznajemy za zgubiony i przetwarzamy go bez wiadomości.</summary>
     [Range(0, 86400)]
     public int SweepAfterSeconds { get; set; } = 120;
+
+    /// <summary>Godzina (UTC), o której raz dziennie idą przypomnienia o zwrocie. 7 to 8:00 czasu polskiego zimą. -1 wyłącza.</summary>
+    [Range(-1, 23)]
+    public int ReminderHourUtc { get; set; } = 7;
+
+    /// <summary>Co ile minut sprawdzamy, czy jest już godzina przypomnień.</summary>
+    [Range(1, 60)]
+    public int ReminderCheckMinutes { get; set; } = 15;
 }

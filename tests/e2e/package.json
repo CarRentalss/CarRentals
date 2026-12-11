@@ -1,0 +1,16 @@
+{
+  "name": "carrentals-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Testy E2E (Playwright) dla Car Rentals",
+  "scripts": {
+    "mock": "node mock-broker.mjs",
+    "test": "playwright test",
+    "test:azure": "E2E_BASE_URL=https://app-carrentals-broker.azurewebsites.net playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.5"
+  }
+}

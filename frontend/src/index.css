@@ -770,13 +770,14 @@ select:disabled {
   }
 }
 
-/* Zdjęcia aut (Azure Blob Storage). Stałe proporcje 3:2, zaślepka gdy brak zdjęcia. */
+/* Zdjęcia aut (Azure Blob Storage). Stałe proporcje 16:9, bo zdjęcia mają od 1,6:1 do 2:1.
+   contain zamiast cover, żeby auto nie było przycięte z boków. Zaślepka gdy brak zdjęcia. */
 .car-image {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
   background: var(--mist);
   border-radius: var(--radius);
 }
@@ -796,7 +797,7 @@ select:disabled {
 
 .car-head__figure {
   margin: 0 0 24px;
-  max-width: 600px;
+  max-width: 640px;
 }
 
 .car-head__figure figcaption {

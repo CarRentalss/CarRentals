@@ -2,6 +2,7 @@ using CarRental.Api.Contracts;
 using CarRental.Api.Data;
 using CarRental.Api.Domain;
 using CarRental.Api.Email;
+using CarRental.Api.Invoices;
 using CarRental.Api.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -73,8 +74,10 @@ public sealed class EmployeeRentalService(
     public async Task<ServiceResult<RentalStatusChangedResponse>> ConfirmReturnAsync(
         Guid rentalId, string note, IFormFile file, string employeeName, CancellationToken cancellationToken)
     {
+        // Oferta jest potrzebna do faktury (cena dzienna i ubezpieczenie)
         var rental = await db.Rentals
             .Include(r => r.Car)
+            .Include(r => r.Offer)
             .FirstOrDefaultAsync(r => r.Id == rentalId, cancellationToken);
 
         if (rental is null)
@@ -109,23 +112,39 @@ public sealed class EmployeeRentalService(
 
         await db.SaveChangesAsync(cancellationToken);
 
-        // Mail do klienta z potwierdzeniem zwrotu. Faktura PDF w mailu dojdzie później (#82, #107, #108).
-        await SendReturnEmailAsync(rental, cancellationToken);
+        // Faktura PDF i mail do klienta z potwierdzeniem zwrotu (#82, #107, #108)
+        await SendInvoiceAsync(rental, cancellationToken);
 
         return new RentalStatusChangedResponse(rental.Id, rental.Status);
     }
 
-    private async Task SendReturnEmailAsync(Rental rental, CancellationToken cancellationToken)
+    private async Task SendInvoiceAsync(Rental rental, CancellationToken cancellationToken)
     {
         try
         {
-            await emailSender.SendAsync(EmailTemplates.ReturnCompleted(RentalEmailData.From(rental)), cancellationToken);
+            var invoice = InvoiceData.From(rental);
+            var pdf = InvoicePdf.Create(invoice);
+            var file = new EmailFile(invoice.FileName, InvoicePdf.ContentType, pdf);
+
+            // Zapis faktury w magazynie plików i wysyłka maila nie zależą od siebie, więc idą równolegle
+            var save = SaveInvoiceAsync(pdf, cancellationToken);
+            var send = emailSender.SendAsync(EmailTemplates.ReturnCompleted(RentalEmailData.From(rental), file), cancellationToken);
+            await Task.WhenAll(save, send);
+
+            logger.LogInformation("Faktura {InvoiceNumber} do wynajmu {RentalId} zapisana ({InvoiceKey}) i wysłana.",
+                invoice.Number, rental.Id, await save);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Zwrot jest już zapisany, pracownik nie powinien dostać błędu przez problem z mailem
-            logger.LogError(ex, "Nie udało się wysłać maila o zwrocie wynajmu {RentalId}.", rental.Id);
+            // Zwrot jest już zapisany, pracownik nie powinien dostać błędu przez problem z fakturą albo mailem
+            logger.LogError(ex, "Nie udało się zapisać albo wysłać faktury do wynajmu {RentalId}.", rental.Id);
         }
+    }
+
+    private async Task<string> SaveInvoiceAsync(byte[] pdf, CancellationToken cancellationToken)
+    {
+        await using var content = new MemoryStream(pdf, writable: false);
+        return await storage.SaveAsync(content, ".pdf", cancellationToken);
     }
 
     public async Task<ServiceResult<AttachmentDownload>> GetAttachmentAsync(Guid rentalId, CancellationToken cancellationToken)
