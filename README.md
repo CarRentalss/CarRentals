@@ -253,6 +253,8 @@ Lokalnie klucz drugiej grupy to `dev-other-group-key-change-me` (tylko Developme
 
 ## Testy
 
+Test obciążeniowy (50 połączeń naraz, `scripts/load-test.ps1`) i jego wynik są w [docs/load-test-km4.md](docs/load-test-km4.md). Scenariusz pokazu na KM4: [docs/demo-km4.md](docs/demo-km4.md).
+
 ```bash
 # wszystkie testy .NET (testy bazy potrzebują Dockera, bo stawiają SQL Server w kontenerze)
 dotnet test
