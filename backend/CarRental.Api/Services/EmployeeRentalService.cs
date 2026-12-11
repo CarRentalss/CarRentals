@@ -129,10 +129,22 @@ public sealed class EmployeeRentalService(
             // Zapis faktury w magazynie plików i wysyłka maila nie zależą od siebie, więc idą równolegle
             var save = SaveInvoiceAsync(pdf, cancellationToken);
             var send = emailSender.SendAsync(EmailTemplates.ReturnCompleted(RentalEmailData.From(rental), file), cancellationToken);
-            await Task.WhenAll(save, send);
+            try
+            {
+                await Task.WhenAll(save, send);
+            }
+            finally
+            {
+                // Numer faktury i klucz pliku zapisujemy w bazie także wtedy, gdy mail się nie wysłał
+                if (save.IsCompletedSuccessfully)
+                {
+                    rental.SetInvoice(invoice.Number, save.Result, clock.GetUtcNow().UtcDateTime);
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+            }
 
             logger.LogInformation("Faktura {InvoiceNumber} do wynajmu {RentalId} zapisana ({InvoiceKey}) i wysłana.",
-                invoice.Number, rental.Id, await save);
+                invoice.Number, rental.Id, rental.InvoiceKey);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

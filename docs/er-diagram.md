@@ -61,6 +61,9 @@ erDiagram
     nvarchar_300 AttachmentKey "null"
     nvarchar_100 AttachmentContentType "null"
     nvarchar_255 AttachmentFileName "null"
+    nvarchar_40 InvoiceNumber "null, numer faktury"
+    nvarchar_300 InvoiceKey "null, plik PDF w magazynie"
+    datetime2 InvoiceIssuedAtUtc "null"
   }
 ```
 

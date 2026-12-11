@@ -19,6 +19,8 @@ public sealed class RentalConfiguration : IEntityTypeConfiguration<Rental>
         builder.Property(r => r.AttachmentKey).HasMaxLength(300);
         builder.Property(r => r.AttachmentContentType).HasMaxLength(100);
         builder.Property(r => r.AttachmentFileName).HasMaxLength(255);
+        builder.Property(r => r.InvoiceNumber).HasMaxLength(40);
+        builder.Property(r => r.InvoiceKey).HasMaxLength(300);
         builder.Property(r => r.TotalPrice).HasPrecision(12, 2);
 
         // Status zapisujemy jako tekst, żeby w bazie było widać "Pending" a nie 0
