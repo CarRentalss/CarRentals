@@ -1,0 +1,35 @@
+# Decisions & risks (KM4, 17.12.2026)
+
+## Decyzja 1: testy E2E w Playwright, te same testy na mocku i na dev
+
+Kontekst: arkusz chce testów E2E dla co najmniej 3 funkcji. Prawdziwe E2E potrzebuje działającego Brokera, API i bazy, a tego przy PR nie mamy. Z kolei testy tylko po wdrożeniu łapią błąd za późno.
+
+Decyzja: testy są w `tests/e2e` (Playwright, Chromium) i chodzą w dwóch trybach z tym samym kodem. Przy każdym PR idą na zbudowanym React i udawanym Brokerze (`mock-broker.mjs`, auta i ceny z seeda). Po wdrożeniu z main idą jeszcze raz na prawdziwym dev (React, Broker API, Car Rental API, Azure SQL), adres w zmiennej `E2E_BASE_URL`. Pokryte funkcje: wyszukiwanie aut (filtry, stronicowanie), szczegóły auta z wyceną, dostęp i prywatność (strony po zalogowaniu, baner ciasteczek).
+
+Konsekwencje: PR nie przejdzie, jak zepsujemy coś w interfejsie. Etap E2E po Deploy pokazuje, czy wdrożona wersja naprawdę działa od przeglądarki do bazy. Scenariusze z logowaniem (wynajem, zwrot, panel pracownika) zostają w testach integracyjnych .NET, bo logowanie Entra w testach wymagałoby trzymania hasła w pipeline.
+
+## Decyzja 2: mail na każdym kroku wynajmu, wysyła go nasza wypożyczalnia
+
+Kontekst: opis projektu wymaga maila po potwierdzeniu wynajmu, po rozpoczęciu zwrotu i po jego zakończeniu. Trzeba było ustalić, która aplikacja je wysyła.
+
+Decyzja: maile wysyła Car Rental API i CarRental.Worker, a nie Broker, bo to wypożyczalnia zmienia status wynajmu i zna jego wynik. Na KM4 doszedł brakujący mail o przyjęciu zgłoszenia zwrotu. Razem są cztery: wynajem potwierdzony, wynajem odrzucony, zgłoszenie zwrotu przyjęte, zwrot potwierdzony. Idą przez Azure Communication Services Email na adres, który klient podał we wniosku.
+
+Konsekwencje: Broker nie potrzebuje własnej usługi mailowej. Problem z mailem nie cofa zmiany statusu, błąd trafia tylko do logu.
+
+## Decyzja 3: faktura PDF i mail z linkiem do wyników nie wchodzą do projektu
+
+Kontekst: na KM3 przesunęliśmy fakturę PDF na KM4. Do końca projektu został tydzień, a nie mamy jeszcze danych do integracji z obcymi API.
+
+Decyzja: faktury PDF i maila z linkiem do wyników wyszukiwania nie robimy. Ten tydzień idzie na testy E2E, domknięcie maili i porządki. Wynik wyceny jest w aplikacji ważny 10 minut, a zwrot kończy się mailem z potwierdzeniem.
+
+Konsekwencje: tracimy punkt za równoległe operacje przy fakturach. Równoległość (Task.WhenAll z limitem 15 sekund) pokazujemy w odpytywaniu wypożyczalni.
+
+## Najważniejsze ryzyka
+
+| Ryzyko | Mitygacja |
+|---|---|
+| Do KM4 nie dostaliśmy adresu ani klucza API prowadzącego i drugiej grupy. Punkty za dwa obce API mogą przepaść. | Dostawca z konfiguracji (`ConfigurableHttpProvider`) jest gotowy i przetestowany na atrapie HTTP. Włączenie to jedno polecenie (`scripts/azure/enable-provider.sh`). Jak dane dojdą nawet w dniu oddania, podpinamy bez wdrożenia kodu. |
+| Maile idą z domeny Azure managed (`azurecomm.net`), więc mogą wpadać do spamu, a limit to kilkadziesiąt maili na godzinę. | Na demo podajemy we wniosku własny adres i sprawdzamy też spam. Limit wystarcza na demo i testy. Własna domena to zmiana samej konfiguracji ACS. |
+| Testy E2E po wdrożeniu zależą od Azure (zimny start App Service, sieć agenta). Czerwony etap E2E nie zawsze znaczy błąd w kodzie. | Jedna ponowna próba w CI, limit 60 sekund na test, raport HTML ze zrzutem ekranu jako artefakt. Te same testy przechodzą wcześniej na mocku, więc widać, czy problem jest w kodzie, czy w środowisku. |
+| Zapora Azure SQL wpuszcza tylko dodane adresy IP, a nasze adresy się zmieniają. | Aplikacje łączą się przez regułę dla usług Azure, więc demo nie zależy od zapory. Podgląd bazy z portalu wymaga dodania bieżącego IP, robimy to przed demo. |
+| Kredyt Azure for Students się kończy albo subskrypcja wygasa przed oceną. | Sprawdzamy stan kredytu przed demo. Plan B to `docker compose up` lokalnie, opisany w README. |

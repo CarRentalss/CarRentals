@@ -174,6 +174,36 @@ public class RentalsEndpointTests
     }
 
     [Fact]
+    public async Task RequestReturn_ConfirmedRental_SendsReturnRequestedEmail()
+    {
+        await using var factory = new CarRentalApiFactory();
+        var client = factory.CreateBrokerClient();
+        var rentalId = await TestApi.CreateConfirmedRentalAsync(factory, client);
+        var mailsBefore = factory.Emails.Sent.Count;
+
+        var response = await client.PostAsJsonAsync($"/api/v1/rentals/{rentalId}/return", new { email = "jan.kowalski@example.com" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var mail = Assert.Single(factory.Emails.Sent.Skip(mailsBefore));
+        Assert.Equal("jan.kowalski@example.com", mail.To);
+        Assert.Contains("Zgłoszenie zwrotu przyjęte", mail.Subject, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RequestReturn_WrongEmail_SendsNoEmail()
+    {
+        await using var factory = new CarRentalApiFactory();
+        var client = factory.CreateBrokerClient();
+        var rentalId = await TestApi.CreateConfirmedRentalAsync(factory, client);
+        var mailsBefore = factory.Emails.Sent.Count;
+
+        var response = await client.PostAsJsonAsync($"/api/v1/rentals/{rentalId}/return", new { email = "ktos.inny@example.com" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(mailsBefore, factory.Emails.Sent.Count);
+    }
+
+    [Fact]
     public async Task RequestReturn_WrongEmail_Returns403()
     {
         await using var factory = new CarRentalApiFactory();

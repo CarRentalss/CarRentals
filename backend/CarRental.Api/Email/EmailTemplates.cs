@@ -45,6 +45,12 @@ public static class EmailTemplates
         $"Niestety nie możemy potwierdzić wynajmu auta {d.Car}.",
         $"Powód: {d.Reason ?? "brak"}. Wybierz inne auto albo inny termin i poproś o nową ofertę.");
 
+    public static EmailMessage ReturnRequested(RentalEmailData d) => Build(
+        d,
+        "Zgłoszenie zwrotu przyjęte",
+        $"Przyjęliśmy zgłoszenie zwrotu auta {d.Car}.",
+        "Wynajem trwa do chwili, gdy pracownik obejrzy auto i potwierdzi zwrot. Wtedy dostaniesz kolejną wiadomość.");
+
     public static EmailMessage ReturnCompleted(RentalEmailData d) => Build(
         d,
         "Zwrot auta potwierdzony",

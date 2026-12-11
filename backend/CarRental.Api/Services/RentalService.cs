@@ -2,6 +2,7 @@ using System.Data;
 using CarRental.Api.Contracts;
 using CarRental.Api.Data;
 using CarRental.Api.Domain;
+using CarRental.Api.Email;
 using CarRental.Api.Messaging;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +13,8 @@ public sealed class RentalService(
     CarRentalDbContext db,
     TimeProvider clock,
     ILogger<RentalService> logger,
-    IRentalRequestPublisher publisher)
+    IRentalRequestPublisher publisher,
+    IEmailSender emailSender)
 {
     public async Task<ServiceResult<RentalStatusChangedResponse>> CreateAsync(
         CreateRentalRequest request, string brokerName, CancellationToken cancellationToken)
@@ -122,7 +124,9 @@ public sealed class RentalService(
     public async Task<ServiceResult<RentalStatusChangedResponse>> RequestReturnAsync(
         Guid rentalId, string email, string brokerName, CancellationToken cancellationToken)
     {
+        // Auto jest potrzebne do maila o przyjęciu zgłoszenia
         var rental = await db.Rentals
+            .Include(r => r.Car)
             .FirstOrDefaultAsync(r => r.Id == rentalId && r.BrokerName == brokerName, cancellationToken);
 
         if (rental is null)
@@ -148,6 +152,22 @@ public sealed class RentalService(
         rental.RequestReturn(clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(cancellationToken);
 
+        await SendReturnRequestedEmailAsync(rental, cancellationToken);
+
         return new RentalStatusChangedResponse(rental.Id, rental.Status);
+    }
+
+    // Wymaganie: klient dostaje maila, że zwrot się zaczął. Zgłoszenie jest już zapisane,
+    // więc problem z mailem nie może zepsuć odpowiedzi.
+    private async Task SendReturnRequestedEmailAsync(Rental rental, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await emailSender.SendAsync(EmailTemplates.ReturnRequested(RentalEmailData.From(rental)), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Nie udało się wysłać maila o zgłoszeniu zwrotu wynajmu {RentalId}.", rental.Id);
+        }
     }
 }

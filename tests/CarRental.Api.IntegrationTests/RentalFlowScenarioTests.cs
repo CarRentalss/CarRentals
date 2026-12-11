@@ -38,7 +38,7 @@ public sealed class RentalFlowScenarioTests(SqlServerFixture sql)
         await db.SaveChangesAsync();
 
         var emails = new FakeEmailSender();
-        var rentalService = new RentalService(db, TimeProvider.System, NullLogger<RentalService>.Instance, new InProcessRentalRequestPublisher());
+        var rentalService = new RentalService(db, TimeProvider.System, NullLogger<RentalService>.Instance, new InProcessRentalRequestPublisher(), emails);
         var processor = new RentalConfirmationProcessor(db, emails, TimeProvider.System, NullLogger<RentalConfirmationProcessor>.Instance);
 
         // Wynajem: najpierw Pending
@@ -67,7 +67,7 @@ public sealed class RentalFlowScenarioTests(SqlServerFixture sql)
 
         var emails = new FakeEmailSender();
         var storage = new InMemoryFileStorage();
-        var rentalService = new RentalService(db, TimeProvider.System, NullLogger<RentalService>.Instance, new InProcessRentalRequestPublisher());
+        var rentalService = new RentalService(db, TimeProvider.System, NullLogger<RentalService>.Instance, new InProcessRentalRequestPublisher(), emails);
         var processor = new RentalConfirmationProcessor(db, emails, TimeProvider.System, NullLogger<RentalConfirmationProcessor>.Instance);
         var employee = new EmployeeRentalService(db, storage, emails, TimeProvider.System, NullLogger<EmployeeRentalService>.Instance);
 
@@ -90,8 +90,9 @@ public sealed class RentalFlowScenarioTests(SqlServerFixture sql)
         Assert.Equal(RentalStatus.Completed, saved.Status);
         Assert.NotNull(saved.AttachmentKey);
         Assert.Single(storage.Files);
-        // Dwa maile: potwierdzenie wynajmu i potwierdzenie zwrotu
-        Assert.Equal(2, emails.Sent.Count);
+        // Trzy maile: potwierdzenie wynajmu, przyjęcie zgłoszenia zwrotu i potwierdzenie zwrotu
+        Assert.Equal(3, emails.Sent.Count);
+        Assert.Contains("Zgłoszenie zwrotu przyjęte", emails.Sent[1].Subject, StringComparison.Ordinal);
     }
 
     // Minimalny poprawny jpg: sama sygnatura FF D8 FF wystarcza walidatorowi (sprawdza pierwsze bajty)
