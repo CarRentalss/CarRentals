@@ -33,11 +33,15 @@ public static class EmailTemplates
 {
     private static readonly CultureInfo Pl = PolishCulture();
 
-    public static EmailMessage RentalConfirmed(RentalEmailData d) => Build(
+    /// <param name="d">Dane wynajmu.</param>
+    /// <param name="rentalsUrl">Adres strony z wynajmami (Email:RentalsUrl). Bez niego mail odsyła tylko do zakładki.</param>
+    public static EmailMessage RentalConfirmed(RentalEmailData d, string? rentalsUrl = null) => Build(
         d,
         "Wynajem potwierdzony",
         $"Twój wynajem auta {d.Car} jest potwierdzony.",
-        "Auto czeka na Ciebie w wybranym terminie. Szczegóły i zgłoszenie zwrotu znajdziesz w zakładce Moje wynajmy.");
+        string.IsNullOrWhiteSpace(rentalsUrl)
+            ? "Auto czeka na Ciebie w wybranym terminie. Szczegóły i zgłoszenie zwrotu znajdziesz w zakładce Moje wynajmy."
+            : $"Auto czeka na Ciebie w wybranym terminie. Wynajmem zarządzasz i zwrot zgłaszasz tutaj: {rentalsUrl.Trim()}");
 
     public static EmailMessage RentalRejected(RentalEmailData d) => Build(
         d,
@@ -51,11 +55,18 @@ public static class EmailTemplates
         $"Przyjęliśmy zgłoszenie zwrotu auta {d.Car}.",
         "Wynajem trwa do chwili, gdy pracownik obejrzy auto i potwierdzi zwrot. Wtedy dostaniesz kolejną wiadomość.");
 
-    public static EmailMessage ReturnCompleted(RentalEmailData d) => Build(
+    /// <param name="d">Dane wynajmu.</param>
+    /// <param name="invoice">Faktura PDF dołączana do maila.</param>
+    public static EmailMessage ReturnCompleted(RentalEmailData d, EmailFile? invoice = null) => Build(
         d,
         "Zwrot auta potwierdzony",
         $"Pracownik potwierdził zwrot auta {d.Car}. Wynajem jest zakończony.",
-        "Dziękujemy, że skorzystałeś z naszej wypożyczalni.");
+        invoice is null
+            ? "Dziękujemy, że skorzystałeś z naszej wypożyczalni."
+            : "Fakturę za wynajem znajdziesz w załączniku. Dziękujemy, że skorzystałeś z naszej wypożyczalni.") with
+    {
+        Attachment = invoice,
+    };
 
     private static EmailMessage Build(RentalEmailData d, string title, string lead, string footer)
     {

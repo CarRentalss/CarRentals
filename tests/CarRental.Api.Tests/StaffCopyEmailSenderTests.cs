@@ -17,7 +17,7 @@ public class StaffCopyEmailSenderTests
 
     private static StaffCopyEmailSender Sender(IEmailSender inner, string? staffAddress) => new(
         inner,
-        Options.Create(new EmailOptions { StaffAddress = staffAddress }),
+        Microsoft.Extensions.Options.Options.Create(new EmailOptions { StaffAddress = staffAddress }),
         NullLogger<StaffCopyEmailSender>.Instance);
 
     [Fact]

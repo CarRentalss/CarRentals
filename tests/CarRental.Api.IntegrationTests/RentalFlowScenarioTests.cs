@@ -89,7 +89,9 @@ public sealed class RentalFlowScenarioTests(SqlServerFixture sql)
         var saved = await db.Rentals.AsNoTracking().SingleAsync(r => r.Id == rentalId);
         Assert.Equal(RentalStatus.Completed, saved.Status);
         Assert.NotNull(saved.AttachmentKey);
-        Assert.Single(storage.Files);
+        // Załącznik pracownika i faktura PDF
+        Assert.Equal(2, storage.Files.Count);
+        Assert.NotNull(emails.Sent[2].Attachment);
         // Trzy maile: potwierdzenie wynajmu, przyjęcie zgłoszenia zwrotu i potwierdzenie zwrotu
         Assert.Equal(3, emails.Sent.Count);
         Assert.Contains("Zgłoszenie zwrotu przyjęte", emails.Sent[1].Subject, StringComparison.Ordinal);

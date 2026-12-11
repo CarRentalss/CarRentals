@@ -12,8 +12,11 @@ namespace CarRental.Api.Email;
 // Plik wspólny dla Car Rental API i CarRental.Worker (Worker linkuje go w swoim csproj).
 // Dlatego tylko Microsoft.Extensions.*, bez typów z ASP.NET Core.
 
-/// <summary>Jeden mail do klienta: wersja HTML i zwykły tekst.</summary>
-public sealed record EmailMessage(string To, string Subject, string Html, string PlainText);
+/// <summary>Plik dołączony do maila, np. faktura PDF.</summary>
+public sealed record EmailFile(string FileName, string ContentType, byte[] Content);
+
+/// <summary>Jeden mail do klienta: wersja HTML, zwykły tekst i opcjonalny załącznik.</summary>
+public sealed record EmailMessage(string To, string Subject, string Html, string PlainText, EmailFile? Attachment = null);
 
 /// <summary>Wysyłka maili. Na Azure przez Azure Communication Services, lokalnie tylko wpis w logu.</summary>
 public interface IEmailSender
@@ -38,6 +41,12 @@ public sealed class EmailOptions
     /// </summary>
     public string? StaffAddress { get; set; }
 
+    /// <summary>
+    /// Adres strony "Moje wypożyczenia" u Brokera. Gdy jest ustawiony, mail o potwierdzeniu wynajmu
+    /// ma link do zarządzania wynajmem.
+    /// </summary>
+    public string? RentalsUrl { get; set; }
+
     [MemberNotNullWhen(true, nameof(ConnectionString), nameof(Sender))]
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ConnectionString) && !string.IsNullOrWhiteSpace(Sender);
 }
@@ -47,7 +56,8 @@ public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEm
 {
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Mail (bez wysyłki, brak Email:ConnectionString) do {To}: {Subject}", MaskEmail(message.To), message.Subject);
+        logger.LogInformation("Mail (bez wysyłki, brak Email:ConnectionString) do {To}: {Subject}, załącznik: {Attachment}",
+            MaskEmail(message.To), message.Subject, message.Attachment?.FileName ?? "brak");
         return Task.CompletedTask;
     }
 
@@ -65,14 +75,30 @@ public sealed class AcsEmailSender(EmailClient client, IOptions<EmailOptions> op
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         // WaitUntil.Started: ACS przyjmuje mail do wysyłki, nie czekamy na doręczenie
-        var operation = await client.SendAsync(
-            WaitUntil.Started,
-            options.Value.Sender!,
-            message.To,
-            message.Subject,
-            message.Html,
-            message.PlainText,
-            cancellationToken);
+        EmailSendOperation operation;
+        if (message.Attachment is null)
+        {
+            operation = await client.SendAsync(
+                WaitUntil.Started,
+                options.Value.Sender!,
+                message.To,
+                message.Subject,
+                message.Html,
+                message.PlainText,
+                cancellationToken);
+        }
+        else
+        {
+            // Z załącznikiem trzeba złożyć pełną wiadomość ACS (typ z SDK ma tę samą nazwę co nasz rekord)
+            var content = new EmailContent(message.Subject) { Html = message.Html, PlainText = message.PlainText };
+            var mail = new Azure.Communication.Email.EmailMessage(options.Value.Sender!, message.To, content);
+            mail.Attachments.Add(new EmailAttachment(
+                message.Attachment.FileName,
+                message.Attachment.ContentType,
+                BinaryData.FromBytes(message.Attachment.Content)));
+
+            operation = await client.SendAsync(WaitUntil.Started, mail, cancellationToken);
+        }
 
         logger.LogInformation("Mail przyjęty przez ACS (operacja {OperationId}) do {To}: {Subject}",
             operation.Id, LoggingEmailSender.MaskEmail(message.To), message.Subject);
@@ -119,7 +145,8 @@ public sealed class StaffCopyEmailSender(IEmailSender inner, IOptions<EmailOptio
             staffAddress,
             $"[Kopia dla wypożyczalni] {message.Subject}",
             html,
-            $"{note}{Environment.NewLine}{Environment.NewLine}{message.PlainText}");
+            $"{note}{Environment.NewLine}{Environment.NewLine}{message.PlainText}",
+            message.Attachment);
     }
 }
 

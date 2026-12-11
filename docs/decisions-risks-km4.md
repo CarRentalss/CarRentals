@@ -12,17 +12,17 @@ Konsekwencje: PR nie przejdzie, jak zepsujemy coś w interfejsie. Etap E2E po De
 
 Kontekst: opis projektu wymaga maila po potwierdzeniu wynajmu, po rozpoczęciu zwrotu i po jego zakończeniu. Trzeba było ustalić, która aplikacja je wysyła.
 
-Decyzja: maile wysyła Car Rental API i CarRental.Worker, a nie Broker, bo to wypożyczalnia zmienia status wynajmu i zna jego wynik. Na KM4 doszedł brakujący mail o przyjęciu zgłoszenia zwrotu. Razem są cztery: wynajem potwierdzony, wynajem odrzucony, zgłoszenie zwrotu przyjęte, zwrot potwierdzony. Idą przez Azure Communication Services Email na adres, który klient podał we wniosku. Wypożyczalnia dostaje kopię każdego z nich na swoją skrzynkę, gdy jest ustawione `Email:StaffAddress`. Zrobiliśmy to dekoratorem na `IEmailSender`, więc serwisy nie wiedzą o kopii.
+Decyzja: maile wysyła Car Rental API i CarRental.Worker, a nie Broker, bo to wypożyczalnia zmienia status wynajmu i zna jego wynik. Na KM4 doszedł brakujący mail o przyjęciu zgłoszenia zwrotu. Razem są cztery: wynajem potwierdzony (z linkiem do strony wynajmów, gdy jest ustawione `Email:RentalsUrl`), wynajem odrzucony, zgłoszenie zwrotu przyjęte, zwrot potwierdzony (z fakturą PDF w załączniku). Idą przez Azure Communication Services Email na adres, który klient podał we wniosku. Wypożyczalnia dostaje kopię każdego z nich na swoją skrzynkę, gdy jest ustawione `Email:StaffAddress`. Zrobiliśmy to dekoratorem na `IEmailSender`, więc serwisy nie wiedzą o kopii.
 
 Konsekwencje: Broker nie potrzebuje własnej usługi mailowej. Problem z mailem nie cofa zmiany statusu, błąd trafia tylko do logu.
 
-## Decyzja 3: faktura PDF i mail z linkiem do wyników nie wchodzą do projektu
+## Decyzja 3: faktura PDF pisana ręcznie, bez biblioteki, zapis i wysyłka równolegle
 
-Kontekst: na KM3 przesunęliśmy fakturę PDF na KM4. Do końca projektu został tydzień, a nie mamy jeszcze danych do integracji z obcymi API.
+Kontekst: opis projektu wymaga faktury mailem po potwierdzeniu zwrotu. Na KM3 przesunęliśmy ją na KM4. Biblioteki do PDF (QuestPDF, iText) to nowa zależność, licencja do sprawdzenia i natywne pliki na Linuksie, a nasza faktura to jedna strona tekstu.
 
-Decyzja: faktury PDF i maila z linkiem do wyników wyszukiwania nie robimy. Ten tydzień idzie na testy E2E, domknięcie maili i porządki. Wynik wyceny jest w aplikacji ważny 10 minut, a zwrot kończy się mailem z potwierdzeniem.
+Decyzja: `InvoicePdf` (backend/CarRental.Api/Invoices) sam składa plik PDF 1.4 z wbudowanymi fontami Helvetica. Polskie litery dostają własne kody w `/Differences`, bo nie mieszczą się w standardowym kodowaniu. Po potwierdzeniu zwrotu Car Rental API robi fakturę (ceny z oferty, netto i VAT 23% liczone z kwoty brutto), a potem równolegle (`Task.WhenAll`) zapisuje ją w magazynie plików i wysyła klientowi w mailu jako załącznik. Błąd faktury albo maila nie cofa zwrotu, trafia do logu.
 
-Konsekwencje: tracimy punkt za równoległe operacje przy fakturach. Równoległość (Task.WhenAll z limitem 15 sekund) pokazujemy w odpytywaniu wypożyczalni.
+Konsekwencje: zero nowych paczek, faktura działa tak samo lokalnie i na Azure. Układ faktury jest prosty i przy bardziej złożonym dokumencie (logo, tabele na wiele stron) trzeba by jednak wziąć bibliotekę. Klucza faktury nie trzymamy w bazie, bo fakturę da się zawsze odtworzyć z wynajmu, a nowa kolumna to migracja na tydzień przed oddaniem. Maila z linkiem do wyników wyszukiwania nie robimy, wynik wyceny jest w aplikacji ważny 10 minut.
 
 ## Najważniejsze ryzyka
 
