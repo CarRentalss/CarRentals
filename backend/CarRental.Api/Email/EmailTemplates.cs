@@ -55,6 +55,15 @@ public static class EmailTemplates
         $"Przyjęliśmy zgłoszenie zwrotu auta {d.Car}.",
         "Wynajem trwa do chwili, gdy pracownik obejrzy auto i potwierdzi zwrot. Wtedy dostaniesz kolejną wiadomość.");
 
+    /// <summary>Mail okresowy: dzień przed końcem wynajmu (ReturnReminderService).</summary>
+    public static EmailMessage ReturnReminder(RentalEmailData d, string? rentalsUrl = null) => Build(
+        d,
+        "Przypomnienie o zwrocie",
+        $"Jutro kończy się Twój wynajem auta {d.Car}.",
+        string.IsNullOrWhiteSpace(rentalsUrl)
+            ? "Zwrot zgłosisz w zakładce Moje wynajmy. Potem pracownik obejrzy auto i potwierdzi zwrot."
+            : $"Zwrot zgłosisz tutaj: {rentalsUrl.Trim()} Potem pracownik obejrzy auto i potwierdzi zwrot.");
+
     /// <param name="d">Dane wynajmu.</param>
     /// <param name="invoice">Faktura PDF dołączana do maila.</param>
     public static EmailMessage ReturnCompleted(RentalEmailData d, EmailFile? invoice = null) => Build(

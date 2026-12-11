@@ -31,6 +31,7 @@ builder.Services.AddDbContext<CarRentalDbContext>(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddEmailSender(builder.Configuration);
 builder.Services.AddScoped<RentalConfirmationProcessor>();
+builder.Services.AddScoped<ReturnReminderService>();
 builder.Services.AddHealthChecks();
 
 builder.Services.AddOptions<WorkerOptions>()
@@ -48,6 +49,9 @@ if (serviceBus.IsConfigured)
 
 // Zaległe wnioski zbieramy zawsze (z kolejką to zabezpieczenie, bez kolejki jedyny tryb)
 builder.Services.AddHostedService<PendingRentalSweeper>();
+
+// Mail okresowy: raz dziennie przypomnienie o zwrocie (dzień przed końcem wynajmu)
+builder.Services.AddHostedService<ReturnReminderJob>();
 
 var app = builder.Build();
 

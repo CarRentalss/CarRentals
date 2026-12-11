@@ -294,7 +294,7 @@ Wszystkie usługi z KM3 są opcjonalne w kodzie. Gdy ustawienia nie ma (lokalnie
 - Azure Blob Storage (`stcarrentalsjkm`): kontener `attachments` (prywatny) na zdjęcia i PDF-y z potwierdzenia zwrotu. Plik pobiera tylko pracownik przez `GET /api/v1/employee/rentals/{id}/attachment`, API czyta blob i oddaje strumień. Bez ustawienia pliki idą na dysk (`Storage__LocalPath`).
 - Zdjęcia aut: kontener `cars` z publicznym odczytem blobów. W bazie jest tylko nazwa pliku (`Car.ImageUrl`, np. `toyota-corolla-2022.jpg`), pełny adres API składa z `Images__BaseUrl`. Autorzy i licencje zdjęć są w `appsettings.json` (`Images:Credits`) i w [docs/zdjecia-aut.md](docs/zdjecia-aut.md). Bez `Images__BaseUrl` API zwraca `imageUrl: null`, a front pokazuje zaślepkę.
 - Azure Service Bus (`sb-carrentals-jkm`, Basic, kolejka `rental-requests`): po przyjęciu wniosku API wysyła wiadomość `{"rentalId":"..."}`, CarRental.Worker (App Service `app-carrentals-worker` na tym samym planie) ją odbiera. Błąd przetwarzania to Abandon i ponowna próba, po 10 próbach dead-letter. Worker co minutę zbiera też wnioski, które czekają dłużej niż 2 minuty (gdyby wiadomość nie doszła). Bez `ServiceBus__ConnectionString` wnioski potwierdza proces w tle w API (`RentalConfirmationWorker`), jak w KM2. Logika jest wspólna (`Services/RentalConfirmationProcessor.cs`), Worker linkuje te pliki w swoim csproj.
-- Azure Communication Services Email (`acs-carrentals-jkm`, domena Azure managed): mail o potwierdzeniu albo odrzuceniu wynajmu (Worker), o przyjęciu zgłoszenia zwrotu i o potwierdzeniu zwrotu z fakturą PDF w załączniku (API). Mail idzie na adres podany we wniosku o wynajem. Gdy jest ustawione `Email__StaffAddress` (skrzynka wypożyczalni), każdy taki mail idzie tam też jako kopia z dopiskiem, do kogo poszedł oryginał. Pracownik wie wtedy od razu o nowym wynajmie i o zgłoszonym zwrocie. Bez ustawień mail trafia tylko do logu (`LoggingEmailSender`).
+- Azure Communication Services Email (`acs-carrentals-jkm`, domena Azure managed): mail o potwierdzeniu albo odrzuceniu wynajmu (Worker), o przyjęciu zgłoszenia zwrotu i o potwierdzeniu zwrotu z fakturą PDF w załączniku (API). Mail idzie na adres podany we wniosku o wynajem. Gdy jest ustawione `Email__StaffAddress` (skrzynka wypożyczalni), każdy taki mail idzie tam też jako kopia z dopiskiem, do kogo poszedł oryginał. Pracownik wie wtedy od razu o nowym wynajmie i o zgłoszonym zwrocie. Worker raz dziennie wysyła też przypomnienie o zwrocie klientom, których wynajem kończy się jutro (mail okresowy). Bez ustawień mail trafia tylko do logu (`LoggingEmailSender`).
 
 App Settings `app-carrentals-api`:
 
@@ -319,6 +319,7 @@ ServiceBus__QueueName           rental-requests
 Email__ConnectionString, Email__Sender, Email__StaffAddress, Email__RentalsUrl   jak w API
 APPLICATIONINSIGHTS_CONNECTION_STRING    jak w API
 Worker__SweepIntervalSeconds=60, Worker__SweepAfterSeconds=120, Worker__MaxConcurrentCalls=2   (domyślne, opcjonalne)
+Worker__ReminderHourUtc=7, Worker__ReminderCheckMinutes=15   godzina (UTC) codziennego przypomnienia o zwrocie, -1 wyłącza (domyślne, opcjonalne)
 ```
 
 Zasoby i ustawienia zakłada skrypt `scripts/azure/setup-km3.sh` (Cloud Shell, po `setup-resources.sh`).

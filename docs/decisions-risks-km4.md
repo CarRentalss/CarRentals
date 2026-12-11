@@ -24,6 +24,18 @@ Decyzja: `InvoicePdf` (backend/CarRental.Api/Invoices) sam składa plik PDF 1.4 
 
 Konsekwencje: zero nowych paczek, faktura działa tak samo lokalnie i na Azure. Układ faktury jest prosty i przy bardziej złożonym dokumencie (logo, tabele na wiele stron) trzeba by jednak wziąć bibliotekę. Klucza faktury nie trzymamy w bazie, bo fakturę da się zawsze odtworzyć z wynajmu, a nowa kolumna to migracja na tydzień przed oddaniem. Maila z linkiem do wyników wyszukiwania nie robimy, wynik wyceny jest w aplikacji ważny 10 minut.
 
+## Decyzja 4: mail okresowy z przypomnieniem o zwrocie, bez nowej kolumny w bazie
+
+Arkusz oceny ma osobny punkt za maile wysyłane okresowo. Worker raz dziennie (domyślnie o 7:00 UTC, czyli o 8:00 u nas zimą) wysyła przypomnienie klientom, których potwierdzony wynajem kończy się jutro. Wynajmy po zgłoszeniu zwrotu, zakończone i odrzucone pomijamy, bo tam przypomnienie nie ma sensu.
+
+Dzień ostatniej wysyłki trzymamy w pamięci Workera, a nie w bazie. Nie chcieliśmy nowej kolumny i migracji tylko po to. Żeby restart Workera nie wysłał maili drugi raz, wysyłka rusza tylko w tej jednej ustawionej godzinie. Jak Worker zrestartuje się akurat w tej godzinie, klient może dostać przypomnienie dwa razy. Uznaliśmy, że to mniejsze zło niż brak przypomnienia.
+
+Godzinę zmienia `Worker__ReminderHourUtc` (wartość -1 wyłącza przypomnienia). Kto dostaje maila, decyduje `ReturnReminderService`, a testy sprawdzają to na zegarze testowym.
+
+## Decyzja 5: zdjęcia aut w proporcji 16:9 bez przycinania
+
+Zdjęcia w Blob Storage mają proporcje od 1,6:1 do 2:1. Wcześniej ramka miała 3:2 i `object-fit: cover`, więc przód i tył auta były ucięte. Teraz ramka ma 16:9 i `object-fit: contain`. Auto widać całe, a przy węższych zdjęciach zostaje wąski pasek tła.
+
 ## Najważniejsze ryzyka
 
 | Ryzyko | Mitygacja |

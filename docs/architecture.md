@@ -107,4 +107,5 @@ Jak mierzymy: DevTools, zakładka Network, czas `POST /api/v1/offers` na stronie
 - Mail o przyjęciu zgłoszenia zwrotu wysyła Car Rental API zaraz po zapisaniu statusu ReturnRequested. Klient dostaje więc wiadomość na każdym kroku: potwierdzenie albo odrzucenie, przyjęcie zgłoszenia zwrotu, potwierdzenie zwrotu.
 - Faktura PDF: po potwierdzeniu zwrotu `InvoicePdf` składa jednostronicowy PDF bez dodatkowej biblioteki. Zapis w magazynie plików (Blob na Azure) i mail z fakturą w załączniku idą równolegle.
 - Kopia maili dla wypożyczalni: z ustawieniem `Email:StaffAddress` dekorator `StaffCopyEmailSender` wysyła każdy mail drugi raz na skrzynkę pracownika, z dopiskiem, do kogo poszedł oryginał.
+- Mail okresowy: `ReturnReminderJob` w Workerze raz dziennie woła `ReturnReminderService`, który wysyła przypomnienie o zwrocie dzień przed końcem potwierdzonego wynajmu.
 - Diagram się nie zmienił, bo nie doszedł żaden nowy komponent. API prowadzącego i drugiej grupy dalej czekają na dane.
