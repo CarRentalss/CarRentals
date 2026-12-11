@@ -36,7 +36,7 @@ Diagram komponentów z podziałem na KM2 i KM3: [docs/architecture.md](docs/arch
 
 Stan na KM3 (10.12.2026): maile, Blob, Service Bus z Workerem, audyt z App Insights, czyszczenie starych ofert, panel pracownika z potwierdzeniem zwrotu i "Moje wypożyczenia" są w kodzie i wdrożone. Otwarte: integracja z API prowadzącego i drugiej grupy (gotowa konfiguracją, czeka na dane), Test Plan w ADO (licencja), faktura PDF przeniesiona na KM4. Wersja pipeline na KM3 to 1.3.N.
 
-Stan na KM4 (17.12.2026): doszły testy E2E w Playwright dla trzech funkcji (przy PR na mocku Brokera, po wdrożeniu na prawdziwym dev) i mail o przyjęciu zgłoszenia zwrotu, więc klient dostaje wiadomość na każdym kroku wynajmu. Faktury PDF nie robimy (decyzja 3 w [docs/decisions-risks-km4.md](docs/decisions-risks-km4.md)). Integracja z obcymi API dalej czeka na dane. Pytania: [docs/unknowns-questions-km4.md](docs/unknowns-questions-km4.md). Wersja pipeline to teraz 1.4.N.
+Stan na KM4 (17.12.2026): doszły testy E2E w Playwright dla trzech funkcji (przy PR na mocku Brokera, po wdrożeniu na prawdziwym dev) i mail o przyjęciu zgłoszenia zwrotu, więc klient dostaje wiadomość na każdym kroku wynajmu. Wypożyczalnia może dostawać kopie tych maili na swoją skrzynkę (`Email__StaffAddress`). Faktury PDF nie robimy (decyzja 3 w [docs/decisions-risks-km4.md](docs/decisions-risks-km4.md)). Integracja z obcymi API dalej czeka na dane. Pytania: [docs/unknowns-questions-km4.md](docs/unknowns-questions-km4.md). Wersja pipeline to teraz 1.4.N.
 
 ## Struktura repo
 
@@ -294,7 +294,7 @@ Wszystkie usługi z KM3 są opcjonalne w kodzie. Gdy ustawienia nie ma (lokalnie
 - Azure Blob Storage (`stcarrentalsjkm`): kontener `attachments` (prywatny) na zdjęcia i PDF-y z potwierdzenia zwrotu. Plik pobiera tylko pracownik przez `GET /api/v1/employee/rentals/{id}/attachment`, API czyta blob i oddaje strumień. Bez ustawienia pliki idą na dysk (`Storage__LocalPath`).
 - Zdjęcia aut: kontener `cars` z publicznym odczytem blobów. W bazie jest tylko nazwa pliku (`Car.ImageUrl`, np. `toyota-corolla-2022.jpg`), pełny adres API składa z `Images__BaseUrl`. Autorzy i licencje zdjęć są w `appsettings.json` (`Images:Credits`) i w [docs/zdjecia-aut.md](docs/zdjecia-aut.md). Bez `Images__BaseUrl` API zwraca `imageUrl: null`, a front pokazuje zaślepkę.
 - Azure Service Bus (`sb-carrentals-jkm`, Basic, kolejka `rental-requests`): po przyjęciu wniosku API wysyła wiadomość `{"rentalId":"..."}`, CarRental.Worker (App Service `app-carrentals-worker` na tym samym planie) ją odbiera. Błąd przetwarzania to Abandon i ponowna próba, po 10 próbach dead-letter. Worker co minutę zbiera też wnioski, które czekają dłużej niż 2 minuty (gdyby wiadomość nie doszła). Bez `ServiceBus__ConnectionString` wnioski potwierdza proces w tle w API (`RentalConfirmationWorker`), jak w KM2. Logika jest wspólna (`Services/RentalConfirmationProcessor.cs`), Worker linkuje te pliki w swoim csproj.
-- Azure Communication Services Email (`acs-carrentals-jkm`, domena Azure managed): mail o potwierdzeniu albo odrzuceniu wynajmu (Worker), o przyjęciu zgłoszenia zwrotu i o potwierdzeniu zwrotu (API). Mail idzie na adres podany we wniosku o wynajem. Bez ustawień mail trafia tylko do logu (`LoggingEmailSender`).
+- Azure Communication Services Email (`acs-carrentals-jkm`, domena Azure managed): mail o potwierdzeniu albo odrzuceniu wynajmu (Worker), o przyjęciu zgłoszenia zwrotu i o potwierdzeniu zwrotu (API). Mail idzie na adres podany we wniosku o wynajem. Gdy jest ustawione `Email__StaffAddress` (skrzynka wypożyczalni), każdy taki mail idzie tam też jako kopia z dopiskiem, do kogo poszedł oryginał. Pracownik wie wtedy od razu o nowym wynajmie i o zgłoszonym zwrocie. Bez ustawień mail trafia tylko do logu (`LoggingEmailSender`).
 
 App Settings `app-carrentals-api`:
 
@@ -305,6 +305,7 @@ ServiceBus__ConnectionString    klucz SAS kolejki z prawem Send (api-send)
 ServiceBus__QueueName           rental-requests
 Email__ConnectionString         connection string acs-carrentals-jkm
 Email__Sender                   DoNotReply@<domena>.azurecomm.net
+Email__StaffAddress             skrzynka wypożyczalni na kopie maili (opcjonalne)
 Images__BaseUrl                 https://stcarrentalsjkm.blob.core.windows.net/cars/
 ```
 
@@ -314,7 +315,7 @@ App Settings `app-carrentals-worker` (Always On, health check `/health`):
 ConnectionStrings__CarRentalDb  ta sama baza co API (connection string typu SQLAzure "CarRentalDb")
 ServiceBus__ConnectionString    klucz SAS kolejki z prawem Listen (worker-listen)
 ServiceBus__QueueName           rental-requests
-Email__ConnectionString, Email__Sender   jak w API
+Email__ConnectionString, Email__Sender, Email__StaffAddress   jak w API
 APPLICATIONINSIGHTS_CONNECTION_STRING    jak w API
 Worker__SweepIntervalSeconds=60, Worker__SweepAfterSeconds=120, Worker__MaxConcurrentCalls=2   (domyślne, opcjonalne)
 ```

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Net;
 using Azure;
 using Azure.Communication.Email;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +31,12 @@ public sealed class EmailOptions
 
     /// <summary>Adres nadawcy z połączonej domeny, np. DoNotReply@xxxx.azurecomm.net.</summary>
     public string? Sender { get; set; }
+
+    /// <summary>
+    /// Skrzynka wypożyczalni (pracownika). Gdy jest ustawiona, każdy mail do klienta idzie tam też jako kopia,
+    /// żeby pracownik od razu wiedział o nowym wynajmie i o zgłoszonym zwrocie.
+    /// </summary>
+    public string? StaffAddress { get; set; }
 
     [MemberNotNullWhen(true, nameof(ConnectionString), nameof(Sender))]
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ConnectionString) && !string.IsNullOrWhiteSpace(Sender);
@@ -72,9 +79,56 @@ public sealed class AcsEmailSender(EmailClient client, IOptions<EmailOptions> op
     }
 }
 
+/// <summary>
+/// Dekorator: wysyła mail do klienta, a potem jego kopię na skrzynkę wypożyczalni (Email:StaffAddress).
+/// Problem z kopią nie może zepsuć wysyłki do klienta, więc trafia tylko do logu.
+/// </summary>
+public sealed class StaffCopyEmailSender(IEmailSender inner, IOptions<EmailOptions> options, ILogger<StaffCopyEmailSender> logger) : IEmailSender
+{
+    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        await inner.SendAsync(message, cancellationToken);
+
+        var staff = options.Value.StaffAddress?.Trim();
+        if (string.IsNullOrEmpty(staff) || string.Equals(staff, message.To, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        try
+        {
+            await inner.SendAsync(StaffCopy(message, staff), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Nie udało się wysłać kopii maila do wypożyczalni: {Subject}", message.Subject);
+        }
+    }
+
+    internal static EmailMessage StaffCopy(EmailMessage message, string staffAddress)
+    {
+        var note = $"Kopia dla wypożyczalni. Oryginał poszedł do klienta: {message.To}.";
+        var noteHtml = $"<p style=\"font-family: Arial, sans-serif; background: #fdf5e6; padding: 8px 12px;\">{WebUtility.HtmlEncode(note)}</p>";
+
+        // Notatka idzie zaraz po <body>, żeby mail dalej był poprawnym HTML
+        var bodyStart = message.Html.IndexOf("<body", StringComparison.OrdinalIgnoreCase);
+        var bodyEnd = bodyStart < 0 ? -1 : message.Html.IndexOf('>', bodyStart);
+        var html = bodyEnd < 0 ? noteHtml + message.Html : message.Html.Insert(bodyEnd + 1, noteHtml);
+
+        return new EmailMessage(
+            staffAddress,
+            $"[Kopia dla wypożyczalni] {message.Subject}",
+            html,
+            $"{note}{Environment.NewLine}{Environment.NewLine}{message.PlainText}");
+    }
+}
+
 public static class EmailServiceCollectionExtensions
 {
-    /// <summary>Rejestruje IEmailSender: ACS, gdy jest Email:ConnectionString i Email:Sender, inaczej LoggingEmailSender.</summary>
+    /// <summary>
+    /// Rejestruje IEmailSender: ACS, gdy jest Email:ConnectionString i Email:Sender, inaczej LoggingEmailSender.
+    /// Z Email:StaffAddress dochodzi kopia każdego maila dla wypożyczalni.
+    /// </summary>
     public static IServiceCollection AddEmailSender(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection(EmailOptions.SectionName);
@@ -84,12 +138,26 @@ public static class EmailServiceCollectionExtensions
         if (settings.IsConfigured)
         {
             services.AddSingleton(_ => new EmailClient(settings.ConnectionString));
-            services.AddSingleton<IEmailSender, AcsEmailSender>();
+            services.AddSingleton<AcsEmailSender>();
         }
         else
         {
-            services.AddSingleton<IEmailSender, LoggingEmailSender>();
+            services.AddSingleton<LoggingEmailSender>();
         }
+
+        services.AddSingleton<IEmailSender>(provider =>
+        {
+            IEmailSender sender = settings.IsConfigured
+                ? provider.GetRequiredService<AcsEmailSender>()
+                : provider.GetRequiredService<LoggingEmailSender>();
+
+            return string.IsNullOrWhiteSpace(settings.StaffAddress)
+                ? sender
+                : new StaffCopyEmailSender(
+                    sender,
+                    provider.GetRequiredService<IOptions<EmailOptions>>(),
+                    provider.GetRequiredService<ILogger<StaffCopyEmailSender>>());
+        });
 
         return services;
     }

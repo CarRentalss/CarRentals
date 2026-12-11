@@ -12,7 +12,7 @@ Konsekwencje: PR nie przejdzie, jak zepsujemy coś w interfejsie. Etap E2E po De
 
 Kontekst: opis projektu wymaga maila po potwierdzeniu wynajmu, po rozpoczęciu zwrotu i po jego zakończeniu. Trzeba było ustalić, która aplikacja je wysyła.
 
-Decyzja: maile wysyła Car Rental API i CarRental.Worker, a nie Broker, bo to wypożyczalnia zmienia status wynajmu i zna jego wynik. Na KM4 doszedł brakujący mail o przyjęciu zgłoszenia zwrotu. Razem są cztery: wynajem potwierdzony, wynajem odrzucony, zgłoszenie zwrotu przyjęte, zwrot potwierdzony. Idą przez Azure Communication Services Email na adres, który klient podał we wniosku.
+Decyzja: maile wysyła Car Rental API i CarRental.Worker, a nie Broker, bo to wypożyczalnia zmienia status wynajmu i zna jego wynik. Na KM4 doszedł brakujący mail o przyjęciu zgłoszenia zwrotu. Razem są cztery: wynajem potwierdzony, wynajem odrzucony, zgłoszenie zwrotu przyjęte, zwrot potwierdzony. Idą przez Azure Communication Services Email na adres, który klient podał we wniosku. Wypożyczalnia dostaje kopię każdego z nich na swoją skrzynkę, gdy jest ustawione `Email:StaffAddress`. Zrobiliśmy to dekoratorem na `IEmailSender`, więc serwisy nie wiedzą o kopii.
 
 Konsekwencje: Broker nie potrzebuje własnej usługi mailowej. Problem z mailem nie cofa zmiany statusu, błąd trafia tylko do logu.
 

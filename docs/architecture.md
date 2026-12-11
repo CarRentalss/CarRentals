@@ -105,4 +105,5 @@ Jak mierzymy: DevTools, zakładka Network, czas `POST /api/v1/offers` na stronie
 
 - Testy E2E (Playwright, `tests/e2e`): przy PR na zbudowanym React i mocku Brokera, po wdrożeniu na prawdziwym dev. Pipeline ma teraz etapy Build, Test, Deploy i E2E.
 - Mail o przyjęciu zgłoszenia zwrotu wysyła Car Rental API zaraz po zapisaniu statusu ReturnRequested. Klient dostaje więc wiadomość na każdym kroku: potwierdzenie albo odrzucenie, przyjęcie zgłoszenia zwrotu, potwierdzenie zwrotu.
+- Kopia maili dla wypożyczalni: z ustawieniem `Email:StaffAddress` dekorator `StaffCopyEmailSender` wysyła każdy mail drugi raz na skrzynkę pracownika, z dopiskiem, do kogo poszedł oryginał.
 - Diagram się nie zmienił, bo nie doszedł żaden nowy komponent. API prowadzącego i drugiej grupy dalej czekają na dane.
