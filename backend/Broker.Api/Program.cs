@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
+using Broker.Api.Mailing;
 using Broker.Api.Auth;
 using Broker.Api.Background;
 using Broker.Api.Contracts;
@@ -84,6 +85,23 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<QuoteService>();
+
+// Mail z linkiem do wyników wyszukiwania. Z connection stringiem idzie przez Azure Communication Services,
+// bez niego (lokalnie, testy) tylko do logu.
+builder.Services.AddOptions<BrokerEmailOptions>()
+    .Bind(builder.Configuration.GetSection(BrokerEmailOptions.SectionName));
+var brokerEmail = builder.Configuration.GetSection(BrokerEmailOptions.SectionName).Get<BrokerEmailOptions>() ?? new BrokerEmailOptions();
+if (brokerEmail.IsConfigured)
+{
+    builder.Services.AddSingleton(new Azure.Communication.Email.EmailClient(brokerEmail.ConnectionString));
+    builder.Services.AddSingleton<IBrokerEmailSender, AcsBrokerEmailSender>();
+}
+else
+{
+    builder.Services.AddSingleton<IBrokerEmailSender, LoggingBrokerEmailSender>();
+}
+
+builder.Services.AddScoped<SearchResultsMailer>();
 builder.Services.AddScoped<RentalService>();
 builder.Services.AddHostedService<QuoteCleanupWorker>();
 
