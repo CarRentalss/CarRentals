@@ -34,7 +34,9 @@ CarRental DB (Azure SQL) <-------------------------------+
 
 Diagram komponentów z podziałem na KM2 i KM3: [docs/architecture.md](docs/architecture.md). Diagram ER obu baz: [docs/er-diagram.md](docs/er-diagram.md). Decyzje i ryzyka: [docs/decisions-risks-km2.md](docs/decisions-risks-km2.md), [docs/decisions-risks-km3.md](docs/decisions-risks-km3.md). Pytania do prowadzącego: [docs/unknowns-questions-km3.md](docs/unknowns-questions-km3.md).
 
-Stan na KM3 (10.12.2026): maile, Blob, Service Bus z Workerem, audyt z App Insights, czyszczenie starych ofert, panel pracownika z potwierdzeniem zwrotu i "Moje wypożyczenia" są w kodzie i wdrożone. Otwarte: integracja z API prowadzącego i drugiej grupy (gotowa konfiguracją, czeka na dane), Test Plan w ADO (licencja), faktura PDF przeniesiona na KM4. Wersja pipeline to teraz 1.3.N.
+Stan na KM3 (10.12.2026): maile, Blob, Service Bus z Workerem, audyt z App Insights, czyszczenie starych ofert, panel pracownika z potwierdzeniem zwrotu i "Moje wypożyczenia" są w kodzie i wdrożone. Otwarte: integracja z API prowadzącego i drugiej grupy (gotowa konfiguracją, czeka na dane), Test Plan w ADO (licencja), faktura PDF przeniesiona na KM4. Wersja pipeline na KM3 to 1.3.N.
+
+Stan na KM4 (17.12.2026): doszły testy E2E w Playwright dla trzech funkcji (przy PR na mocku Brokera, po wdrożeniu na prawdziwym dev) i mail o przyjęciu zgłoszenia zwrotu, więc klient dostaje wiadomość na każdym kroku wynajmu. Wypożyczalnia może dostawać kopie tych maili na swoją skrzynkę (`Email__StaffAddress`). Po potwierdzeniu zwrotu klient dostaje fakturę PDF w załączniku maila, a mail o potwierdzeniu wynajmu ma link do strony wynajmów (decyzje w [docs/decisions-risks-km4.md](docs/decisions-risks-km4.md)). Integracja z obcymi API dalej czeka na dane. Pytania: [docs/unknowns-questions-km4.md](docs/unknowns-questions-km4.md). Wersja pipeline to teraz 1.4.N.
 
 ## Struktura repo
 
@@ -48,11 +50,12 @@ tests/
   CarRental.Api.Tests/            testy jednostkowe i integracyjne endpointów (WebApplicationFactory, SQLite w pamięci)
   CarRental.Api.IntegrationTests/ testy bazy na prawdziwym SQL Server (Testcontainers)
   Broker.Api.Tests/               testy Brokera (agregator, profil, wynajem, integracja z Car Rental API)
+  e2e/                            testy E2E w przeglądarce (Playwright) i mock Brokera do uruchamiania ich bez Azure
 docs/                             architektura, diagram ER, kontrakt Brokera, Postman, teksty do ADO, demo
 scripts/
   add-migrations.ps1, .sh         generowanie migracji EF dla obu baz
   azure/                          zakładanie zasobów Azure (Cloud Shell) i instrukcja
-azure-pipelines.yml               CI/CD (Build, Test, Deploy)
+azure-pipelines.yml               CI/CD (Build, Test, Deploy, E2E)
 docker-compose.yml                SQL Server + Car Rental API + Broker z Reactem (+ Worker w profilu "worker")
 Directory.Build.props             wspólne ustawienia (.NET 10, wersje paczek, analizatory)
 ```
@@ -250,6 +253,8 @@ Lokalnie klucz drugiej grupy to `dev-other-group-key-change-me` (tylko Developme
 
 ## Testy
 
+Test obciążeniowy (50 połączeń naraz, `scripts/load-test.ps1`) i jego wynik są w [docs/load-test-km4.md](docs/load-test-km4.md). Scenariusz pokazu na KM4: [docs/demo-km4.md](docs/demo-km4.md).
+
 ```bash
 # wszystkie testy .NET (testy bazy potrzebują Dockera, bo stawiają SQL Server w kontenerze)
 dotnet test
@@ -261,6 +266,10 @@ dotnet test --filter "Category!=Db"
 cd frontend
 npm test -- --run
 npm run lint
+
+# E2E w przeglądarce (najpierw build frontu, opis w tests/e2e/README.md)
+cd frontend && npm run build
+cd ../tests/e2e && npm ci && npx playwright install chromium && npm test
 ```
 
 - `tests/CarRental.Api.Tests`: wycena (unit) i każdy endpoint Car Rental API (WebApplicationFactory, SQLite w pamięci), w tym pełny scenariusz oferta, wynajem, potwierdzenie, zwrot, potwierdzenie zwrotu.
@@ -268,6 +277,7 @@ npm run lint
 - `tests/CarRental.Api.IntegrationTests`: baza na SQL Server 2022 w Testcontainers (migracje i seed, unikalny OfferId, status zapisany jako tekst, Restrict na kluczach obcych, transakcja przy wynajmie).
 - `tests/Broker.Api.Tests`: agregator (limit 15 s, pominięcie wolnej wypożyczalni), dostawca z konfiguracji (mapowanie, klucz, OAuth2, timeout, 401/500) i jego rejestracja, profil, testy integracyjne Broker z prawdziwym Car Rental API uruchomionym w pamięci.
 - Frontend: Vitest + Testing Library.
+- `tests/e2e`: Playwright (Chromium), 15 testów dla trzech funkcji: wyszukiwanie aut, szczegóły auta z wyceną, dostęp i prywatność. Domyślnie na zbudowanym React i mocku Brokera, z `E2E_BASE_URL` na prawdziwej aplikacji. Opis: [tests/e2e/README.md](tests/e2e/README.md).
 - Postman: proces wynajmu na lokalnym Car Rental API i wywołania Brokera z testami w zakładce Tests: [docs/postman](docs/postman). Import kolekcji i environmentu `local`, potem Runner.
 - Test case'y do ADO Test Plans: [docs/ado/test-cases.md](docs/ado/test-cases.md).
 
@@ -286,7 +296,7 @@ Wszystkie usługi z KM3 są opcjonalne w kodzie. Gdy ustawienia nie ma (lokalnie
 - Azure Blob Storage (`stcarrentalsjkm`): kontener `attachments` (prywatny) na zdjęcia i PDF-y z potwierdzenia zwrotu. Plik pobiera tylko pracownik przez `GET /api/v1/employee/rentals/{id}/attachment`, API czyta blob i oddaje strumień. Bez ustawienia pliki idą na dysk (`Storage__LocalPath`).
 - Zdjęcia aut: kontener `cars` z publicznym odczytem blobów. W bazie jest tylko nazwa pliku (`Car.ImageUrl`, np. `toyota-corolla-2022.jpg`), pełny adres API składa z `Images__BaseUrl`. Autorzy i licencje zdjęć są w `appsettings.json` (`Images:Credits`) i w [docs/zdjecia-aut.md](docs/zdjecia-aut.md). Bez `Images__BaseUrl` API zwraca `imageUrl: null`, a front pokazuje zaślepkę.
 - Azure Service Bus (`sb-carrentals-jkm`, Basic, kolejka `rental-requests`): po przyjęciu wniosku API wysyła wiadomość `{"rentalId":"..."}`, CarRental.Worker (App Service `app-carrentals-worker` na tym samym planie) ją odbiera. Błąd przetwarzania to Abandon i ponowna próba, po 10 próbach dead-letter. Worker co minutę zbiera też wnioski, które czekają dłużej niż 2 minuty (gdyby wiadomość nie doszła). Bez `ServiceBus__ConnectionString` wnioski potwierdza proces w tle w API (`RentalConfirmationWorker`), jak w KM2. Logika jest wspólna (`Services/RentalConfirmationProcessor.cs`), Worker linkuje te pliki w swoim csproj.
-- Azure Communication Services Email (`acs-carrentals-jkm`, domena Azure managed): mail o potwierdzeniu albo odrzuceniu wynajmu (Worker) i o potwierdzeniu zwrotu (API). Bez ustawień mail trafia tylko do logu (`LoggingEmailSender`).
+- Azure Communication Services Email (`acs-carrentals-jkm`, domena Azure managed): mail o potwierdzeniu albo odrzuceniu wynajmu (Worker), o przyjęciu zgłoszenia zwrotu i o potwierdzeniu zwrotu z fakturą PDF w załączniku (API). Mail idzie na adres podany we wniosku o wynajem. Gdy jest ustawione `Email__StaffAddress` (skrzynka wypożyczalni), każdy taki mail idzie tam też jako kopia z dopiskiem, do kogo poszedł oryginał. Pracownik wie wtedy od razu o nowym wynajmie i o zgłoszonym zwrocie. Worker raz dziennie wysyła też przypomnienie o zwrocie klientom, których wynajem kończy się jutro (mail okresowy). Bez ustawień mail trafia tylko do logu (`LoggingEmailSender`).
 
 App Settings `app-carrentals-api`:
 
@@ -297,6 +307,8 @@ ServiceBus__ConnectionString    klucz SAS kolejki z prawem Send (api-send)
 ServiceBus__QueueName           rental-requests
 Email__ConnectionString         connection string acs-carrentals-jkm
 Email__Sender                   DoNotReply@<domena>.azurecomm.net
+Email__StaffAddress             skrzynka wypożyczalni na kopie maili (opcjonalne)
+Email__RentalsUrl               adres strony Moje wypożyczenia u Brokera, trafia do maila o potwierdzeniu (opcjonalne)
 Images__BaseUrl                 https://stcarrentalsjkm.blob.core.windows.net/cars/
 ```
 
@@ -306,9 +318,10 @@ App Settings `app-carrentals-worker` (Always On, health check `/health`):
 ConnectionStrings__CarRentalDb  ta sama baza co API (connection string typu SQLAzure "CarRentalDb")
 ServiceBus__ConnectionString    klucz SAS kolejki z prawem Listen (worker-listen)
 ServiceBus__QueueName           rental-requests
-Email__ConnectionString, Email__Sender   jak w API
+Email__ConnectionString, Email__Sender, Email__StaffAddress, Email__RentalsUrl   jak w API
 APPLICATIONINSIGHTS_CONNECTION_STRING    jak w API
 Worker__SweepIntervalSeconds=60, Worker__SweepAfterSeconds=120, Worker__MaxConcurrentCalls=2   (domyślne, opcjonalne)
+Worker__ReminderHourUtc=7, Worker__ReminderCheckMinutes=15   godzina (UTC) codziennego przypomnienia o zwrocie, -1 wyłącza (domyślne, opcjonalne)
 ```
 
 Zasoby i ustawienia zakłada skrypt `scripts/azure/setup-km3.sh` (Cloud Shell, po `setup-resources.sh`).
@@ -318,8 +331,9 @@ Zasoby i ustawienia zakłada skrypt `scripts/azure/setup-km3.sh` (Cloud Shell, p
 Pipeline Jagna676.CarRentals w ADO uruchamia się przy każdym PR do develop i main oraz po każdym merge'u.
 
 - Build: npm ci, skan paczek npm (`npm audit --audit-level=high`), lint, build Reacta i kopia `frontend/dist` do `wwwroot` Brokera; restore, skan paczek NuGet (`dotnet list package --vulnerable --include-transitive`, przerywa build), build z analizatorami Roslyn i wersją, publish obu API i CarRental.Worker, bundle migracji EF dla obu baz. Artefakty: `carrental-api`, `carrental-worker`, `broker-api`, `efbundles`.
-- Test: `dotnet test` całej solucji (też testy bazy w Testcontainers, agent ubuntu-latest ma Dockera), raport pokrycia (coverlet) w zakładce Code Coverage, próg pokrycia liniami 40% (`minCoverage`), testy frontu (Vitest) w zakładce Tests.
+- Test: `dotnet test` całej solucji (też testy bazy w Testcontainers, agent ubuntu-latest ma Dockera), raport pokrycia (coverlet) w zakładce Code Coverage, próg pokrycia liniami 40% (`minCoverage`), testy frontu (Vitest) w zakładce Tests, testy E2E (Playwright) na zbudowanym React i mocku Brokera.
 - Deploy (tylko z main, environment `dev`): migracje obu baz przez bundle, Car Rental API, CarRental.Worker (gdy jest App Service `app-carrentals-worker`) i Broker API (z Reactem) na App Service, `APP_VERSION`, smoke test `GET /health`.
+- E2E (po Deploy): te same testy Playwright na wdrożonej aplikacji dev (`e2eBaseUrl`), raport HTML jako artefakt `e2e-raport-dev`.
 
 Deploy włącza zmienna `deployToAzure` (warunek przy kompilacji YAML). Migracje w Deploy idą tylko wtedy, gdy są w repo, więc najpierw commit folderów Migrations, potem włączenie deployu. Od 17.11 jest `'true'` (service connection `sc-azure-carrentals`, variable group `carrentals-dev` i environment `dev` są założone). Zasoby Azure i kolejność kroków: [scripts/azure/README.md](scripts/azure/README.md).
 

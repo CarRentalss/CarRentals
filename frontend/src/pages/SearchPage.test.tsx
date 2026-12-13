@@ -83,7 +83,7 @@ describe('SearchPage', () => {
     expect(image).toHaveAttribute('src', 'https://stcarrentalsjkm.blob.core.windows.net/cars/toyota-corolla-2022.jpg')
     expect(image).toHaveAttribute('loading', 'lazy')
     expect(image).toHaveAttribute('width', '240')
-    expect(image).toHaveAttribute('height', '160')
+    expect(image).toHaveAttribute('height', '135')
     expect(screen.getAllByRole('img', { name: /\(brak zdjęcia\)$/ })).toHaveLength(4)
   })
 

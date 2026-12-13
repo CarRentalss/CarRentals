@@ -64,7 +64,7 @@ function CarInfo({ car }: { car: CarDetails }) {
         {car.make} {car.model}
       </h1>
       <figure className="car-head__figure">
-        <CarImage src={car.imageUrl} alt={`${car.make} ${car.model} ${car.year}`} width={600} height={400} />
+        <CarImage src={car.imageUrl} alt={`${car.make} ${car.model} ${car.year}`} width={640} height={360} />
         {car.imageUrl && car.imageCredit && <figcaption className="muted small">Zdjęcie: {car.imageCredit}</figcaption>}
       </figure>
       <dl className="spec">

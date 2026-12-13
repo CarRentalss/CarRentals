@@ -202,6 +202,13 @@ public class EmployeeEndpointTests
         Assert.Equal("jan.kowalski@example.com", mail.To);
         Assert.Contains("Zwrot auta potwierdzony", mail.Subject, StringComparison.Ordinal);
         Assert.Contains("Toyota Corolla (2022)", mail.Html, StringComparison.Ordinal);
+
+        // Wymaganie: po potwierdzeniu zwrotu klient dostaje fakturę mailem
+        Assert.NotNull(mail.Attachment);
+        Assert.Equal("application/pdf", mail.Attachment.ContentType);
+        Assert.Matches("^faktura-FV-[0-9]{4}-[0-9]{2}-[0-9A-F]{8}\\.pdf$", mail.Attachment.FileName);
+        Assert.StartsWith("%PDF-1.4", System.Text.Encoding.ASCII.GetString(mail.Attachment.Content), StringComparison.Ordinal);
+        Assert.Contains("Fakturę za wynajem znajdziesz w załączniku", mail.Html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -219,9 +226,13 @@ public class EmployeeEndpointTests
         var confirm = await employee.PostAsync($"/api/v1/employee/rentals/{rentalId}/confirm-return", form);
         Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);
 
-        var blob = Assert.Single(container.Blobs);
-        Assert.Equal(PdfBytes, blob.Value.Content);
+        // W kontenerze są dwa pliki: załącznik pracownika i faktura PDF dla klienta
+        Assert.Equal(2, container.Blobs.Count);
+        var blob = Assert.Single(container.Blobs, b => b.Value.Content.SequenceEqual(PdfBytes));
         Assert.EndsWith(".pdf", blob.Key, StringComparison.Ordinal);
+        var invoice = Assert.Single(container.Blobs, b => !b.Value.Content.SequenceEqual(PdfBytes));
+        Assert.Equal("application/pdf", invoice.Value.ContentType);
+        Assert.StartsWith("%PDF-1.4", System.Text.Encoding.ASCII.GetString(invoice.Value.Content), StringComparison.Ordinal);
 
         // Plik wychodzi przez API (strumień z Bloba), tylko z rolą Employee
         var download = await employee.GetAsync($"/api/v1/employee/rentals/{rentalId}/attachment");

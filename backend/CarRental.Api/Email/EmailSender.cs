@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Net;
 using Azure;
 using Azure.Communication.Email;
 using Microsoft.Extensions.Configuration;
@@ -11,8 +12,11 @@ namespace CarRental.Api.Email;
 // Plik wspólny dla Car Rental API i CarRental.Worker (Worker linkuje go w swoim csproj).
 // Dlatego tylko Microsoft.Extensions.*, bez typów z ASP.NET Core.
 
-/// <summary>Jeden mail do klienta: wersja HTML i zwykły tekst.</summary>
-public sealed record EmailMessage(string To, string Subject, string Html, string PlainText);
+/// <summary>Plik dołączony do maila, np. faktura PDF.</summary>
+public sealed record EmailFile(string FileName, string ContentType, byte[] Content);
+
+/// <summary>Jeden mail do klienta: wersja HTML, zwykły tekst i opcjonalny załącznik.</summary>
+public sealed record EmailMessage(string To, string Subject, string Html, string PlainText, EmailFile? Attachment = null);
 
 /// <summary>Wysyłka maili. Na Azure przez Azure Communication Services, lokalnie tylko wpis w logu.</summary>
 public interface IEmailSender
@@ -31,6 +35,18 @@ public sealed class EmailOptions
     /// <summary>Adres nadawcy z połączonej domeny, np. DoNotReply@xxxx.azurecomm.net.</summary>
     public string? Sender { get; set; }
 
+    /// <summary>
+    /// Skrzynka wypożyczalni (pracownika). Gdy jest ustawiona, każdy mail do klienta idzie tam też jako kopia,
+    /// żeby pracownik od razu wiedział o nowym wynajmie i o zgłoszonym zwrocie.
+    /// </summary>
+    public string? StaffAddress { get; set; }
+
+    /// <summary>
+    /// Adres strony "Moje wypożyczenia" u Brokera. Gdy jest ustawiony, mail o potwierdzeniu wynajmu
+    /// ma link do zarządzania wynajmem.
+    /// </summary>
+    public string? RentalsUrl { get; set; }
+
     [MemberNotNullWhen(true, nameof(ConnectionString), nameof(Sender))]
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ConnectionString) && !string.IsNullOrWhiteSpace(Sender);
 }
@@ -40,7 +56,8 @@ public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEm
 {
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Mail (bez wysyłki, brak Email:ConnectionString) do {To}: {Subject}", MaskEmail(message.To), message.Subject);
+        logger.LogInformation("Mail (bez wysyłki, brak Email:ConnectionString) do {To}: {Subject}, załącznik: {Attachment}",
+            MaskEmail(message.To), message.Subject, message.Attachment?.FileName ?? "brak");
         return Task.CompletedTask;
     }
 
@@ -58,23 +75,87 @@ public sealed class AcsEmailSender(EmailClient client, IOptions<EmailOptions> op
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         // WaitUntil.Started: ACS przyjmuje mail do wysyłki, nie czekamy na doręczenie
-        var operation = await client.SendAsync(
-            WaitUntil.Started,
-            options.Value.Sender!,
-            message.To,
-            message.Subject,
-            message.Html,
-            message.PlainText,
-            cancellationToken);
+        EmailSendOperation operation;
+        if (message.Attachment is null)
+        {
+            operation = await client.SendAsync(
+                WaitUntil.Started,
+                options.Value.Sender!,
+                message.To,
+                message.Subject,
+                message.Html,
+                message.PlainText,
+                cancellationToken);
+        }
+        else
+        {
+            // Z załącznikiem trzeba złożyć pełną wiadomość ACS (typ z SDK ma tę samą nazwę co nasz rekord)
+            var content = new EmailContent(message.Subject) { Html = message.Html, PlainText = message.PlainText };
+            var mail = new Azure.Communication.Email.EmailMessage(options.Value.Sender!, message.To, content);
+            mail.Attachments.Add(new EmailAttachment(
+                message.Attachment.FileName,
+                message.Attachment.ContentType,
+                BinaryData.FromBytes(message.Attachment.Content)));
+
+            operation = await client.SendAsync(WaitUntil.Started, mail, cancellationToken);
+        }
 
         logger.LogInformation("Mail przyjęty przez ACS (operacja {OperationId}) do {To}: {Subject}",
             operation.Id, LoggingEmailSender.MaskEmail(message.To), message.Subject);
     }
 }
 
+/// <summary>
+/// Dekorator: wysyła mail do klienta, a potem jego kopię na skrzynkę wypożyczalni (Email:StaffAddress).
+/// Problem z kopią nie może zepsuć wysyłki do klienta, więc trafia tylko do logu.
+/// </summary>
+public sealed class StaffCopyEmailSender(IEmailSender inner, IOptions<EmailOptions> options, ILogger<StaffCopyEmailSender> logger) : IEmailSender
+{
+    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        await inner.SendAsync(message, cancellationToken);
+
+        var staff = options.Value.StaffAddress?.Trim();
+        if (string.IsNullOrEmpty(staff) || string.Equals(staff, message.To, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        try
+        {
+            await inner.SendAsync(StaffCopy(message, staff), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Nie udało się wysłać kopii maila do wypożyczalni: {Subject}", message.Subject);
+        }
+    }
+
+    internal static EmailMessage StaffCopy(EmailMessage message, string staffAddress)
+    {
+        var note = $"Kopia dla wypożyczalni. Oryginał poszedł do klienta: {message.To}.";
+        var noteHtml = $"<p style=\"font-family: Arial, sans-serif; background: #fdf5e6; padding: 8px 12px;\">{WebUtility.HtmlEncode(note)}</p>";
+
+        // Notatka idzie zaraz po <body>, żeby mail dalej był poprawnym HTML
+        var bodyStart = message.Html.IndexOf("<body", StringComparison.OrdinalIgnoreCase);
+        var bodyEnd = bodyStart < 0 ? -1 : message.Html.IndexOf('>', bodyStart);
+        var html = bodyEnd < 0 ? noteHtml + message.Html : message.Html.Insert(bodyEnd + 1, noteHtml);
+
+        return new EmailMessage(
+            staffAddress,
+            $"[Kopia dla wypożyczalni] {message.Subject}",
+            html,
+            $"{note}{Environment.NewLine}{Environment.NewLine}{message.PlainText}",
+            message.Attachment);
+    }
+}
+
 public static class EmailServiceCollectionExtensions
 {
-    /// <summary>Rejestruje IEmailSender: ACS, gdy jest Email:ConnectionString i Email:Sender, inaczej LoggingEmailSender.</summary>
+    /// <summary>
+    /// Rejestruje IEmailSender: ACS, gdy jest Email:ConnectionString i Email:Sender, inaczej LoggingEmailSender.
+    /// Z Email:StaffAddress dochodzi kopia każdego maila dla wypożyczalni.
+    /// </summary>
     public static IServiceCollection AddEmailSender(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection(EmailOptions.SectionName);
@@ -84,12 +165,26 @@ public static class EmailServiceCollectionExtensions
         if (settings.IsConfigured)
         {
             services.AddSingleton(_ => new EmailClient(settings.ConnectionString));
-            services.AddSingleton<IEmailSender, AcsEmailSender>();
+            services.AddSingleton<AcsEmailSender>();
         }
         else
         {
-            services.AddSingleton<IEmailSender, LoggingEmailSender>();
+            services.AddSingleton<LoggingEmailSender>();
         }
+
+        services.AddSingleton<IEmailSender>(provider =>
+        {
+            IEmailSender sender = settings.IsConfigured
+                ? provider.GetRequiredService<AcsEmailSender>()
+                : provider.GetRequiredService<LoggingEmailSender>();
+
+            return string.IsNullOrWhiteSpace(settings.StaffAddress)
+                ? sender
+                : new StaffCopyEmailSender(
+                    sender,
+                    provider.GetRequiredService<IOptions<EmailOptions>>(),
+                    provider.GetRequiredService<ILogger<StaffCopyEmailSender>>());
+        });
 
         return services;
     }

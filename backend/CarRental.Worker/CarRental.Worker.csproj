@@ -22,7 +22,7 @@
     <Compile Include="..\CarRental.Api\Data\Configurations\**\*.cs" Link="Shared\Data\Configurations\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\CarRental.Api\Email\**\*.cs" Link="Shared\Email\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\CarRental.Api\Messaging\RentalRequestMessage.cs" Link="Shared\Messaging\RentalRequestMessage.cs" />
-    <Compile Include="..\CarRental.Api\Services\RentalConfirmationProcessor.cs;..\CarRental.Api\Services\RentalQueries.cs" Link="Shared\Services\%(Filename)%(Extension)" />
+    <Compile Include="..\CarRental.Api\Services\RentalConfirmationProcessor.cs;..\CarRental.Api\Services\RentalQueries.cs;..\CarRental.Api\Services\ReturnReminderService.cs" Link="Shared\Services\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

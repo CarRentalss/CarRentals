@@ -1,5 +1,6 @@
 using CarRental.Api.Contracts;
 using CarRental.Api.Domain;
+using CarRental.Api.Email;
 using CarRental.Api.Messaging;
 using CarRental.Api.Services;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +31,7 @@ public sealed class RentalServiceDbTests(SqlServerFixture sql)
         var offer = TestData.Offer();
         db.Offers.Add(offer);
         await db.SaveChangesAsync();
-        var service = new RentalService(db, TimeProvider.System, NullLogger<RentalService>.Instance, new InProcessRentalRequestPublisher());
+        var service = new RentalService(db, TimeProvider.System, NullLogger<RentalService>.Instance, new InProcessRentalRequestPublisher(), new LoggingEmailSender(NullLogger<LoggingEmailSender>.Instance));
 
         var result = await service.CreateAsync(Request(offer.Id), "OurBroker", CancellationToken.None);
 
@@ -49,7 +50,7 @@ public sealed class RentalServiceDbTests(SqlServerFixture sql)
         var second = TestData.Offer(carId: 2);
         db.Offers.AddRange(first, second);
         await db.SaveChangesAsync();
-        var service = new RentalService(db, TimeProvider.System, NullLogger<RentalService>.Instance, new InProcessRentalRequestPublisher());
+        var service = new RentalService(db, TimeProvider.System, NullLogger<RentalService>.Instance, new InProcessRentalRequestPublisher(), new LoggingEmailSender(NullLogger<LoggingEmailSender>.Instance));
 
         var created = await service.CreateAsync(Request(first.Id), "OurBroker", CancellationToken.None);
         var conflict = await service.CreateAsync(Request(second.Id), "OurBroker", CancellationToken.None);

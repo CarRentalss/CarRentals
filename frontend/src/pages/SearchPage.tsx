@@ -112,7 +112,7 @@ export function SearchPage() {
                             src={car.imageUrl}
                             alt={`${car.make} ${car.model} ${car.year}`}
                             width={240}
-                            height={160}
+                            height={135}
                           />
                           <div>
                             <h2 className="car-card__title">
