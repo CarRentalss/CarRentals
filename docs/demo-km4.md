@@ -32,7 +32,7 @@ Karty: aplikacja (https://app-carrentals-broker.azurewebsites.net), Swagger Car 
 
 - Swagger Car Rental API: klucz brokera, oferta, wynajem (202 Pending, po chwili Confirmed). Klucz drugiej grupy nie widzi cudzego wynajmu.
 - App Insights: żądania, zależności (SQL, Service Bus, wysyłka maili) i wpisy audytu z czasem wywołania.
-- Edytor zapytań SQL: tabele Rentals w obu bazach po wynajmie z punktu 2.
+- Edytor zapytań SQL: tabele Rentals w obu bazach po wynajmie z punktu 2. W sqldb-carrental widać też fakturę: `SELECT Id, Status, TotalPrice, InvoiceNumber, InvoiceKey, InvoiceIssuedAtUtc, AttachmentKey FROM Rentals ORDER BY CreatedAtUtc DESC`.
 - Worker: kolejka Service Bus, przypomnienie o zwrocie raz dziennie, sprzątanie zaległych wniosków.
 - Test obciążeniowy: wynik w docs/load-test-km4.md.
 

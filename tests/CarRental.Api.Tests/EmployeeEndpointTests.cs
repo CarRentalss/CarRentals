@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using CarRental.Api.Contracts;
+using CarRental.Api.Data;
 using CarRental.Api.Domain;
 using CarRental.Api.Storage;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CarRental.Api.Tests;
@@ -233,6 +235,18 @@ public class EmployeeEndpointTests
         var invoice = Assert.Single(container.Blobs, b => !b.Value.Content.SequenceEqual(PdfBytes));
         Assert.Equal("application/pdf", invoice.Value.ContentType);
         Assert.StartsWith("%PDF-1.4", System.Text.Encoding.ASCII.GetString(invoice.Value.Content), StringComparison.Ordinal);
+
+        // Numer faktury i klucz pliku są w tabeli Rentals, więc fakturę da się znaleźć zapytaniem SQL
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CarRentalDbContext>();
+            var saved = await db.Rentals.AsNoTracking().SingleAsync(r => r.Id == rentalId);
+            Assert.Equal(invoice.Key, saved.InvoiceKey);
+            Assert.NotNull(saved.InvoiceNumber);
+            Assert.Matches("^FV/[0-9]{4}/[0-9]{2}/[0-9A-F]{8}$", saved.InvoiceNumber);
+            Assert.NotNull(saved.InvoiceIssuedAtUtc);
+            Assert.Equal(RentalStatus.Completed, saved.Status);
+        }
 
         // Plik wychodzi przez API (strumień z Bloba), tylko z rolą Employee
         var download = await employee.GetAsync($"/api/v1/employee/rentals/{rentalId}/attachment");

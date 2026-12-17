@@ -39,6 +39,11 @@ public class Rental
     public string? AttachmentContentType { get; set; }
     public string? AttachmentFileName { get; set; }
 
+    // Faktura (wystawiana po potwierdzeniu zwrotu, plik PDF leży w magazynie plików)
+    public string? InvoiceNumber { get; set; }
+    public string? InvoiceKey { get; set; }
+    public DateTime? InvoiceIssuedAtUtc { get; set; }
+
     /// <summary>Czy wynajem blokuje auto (czeka, potwierdzony albo w trakcie zwrotu).</summary>
     public bool BlocksCar => Status is RentalStatus.Pending or RentalStatus.Confirmed or RentalStatus.ReturnRequested;
 
@@ -102,6 +107,16 @@ public class Rental
         AttachmentKey = attachmentKey;
         AttachmentContentType = contentType;
         AttachmentFileName = fileName;
+    }
+
+    /// <summary>Zapisuje numer faktury i klucz pliku PDF. Fakturę ma tylko zakończony wynajem.</summary>
+    public void SetInvoice(string number, string key, DateTime nowUtc)
+    {
+        EnsureStatus(RentalStatus.Completed);
+        InvoiceNumber = number;
+        InvoiceKey = key;
+        InvoiceIssuedAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
     }
 
     // Serwis sprawdza status wcześniej i zwraca 409, więc wyjątek oznacza błąd w kodzie, a nie w żądaniu

@@ -328,6 +328,17 @@ namespace CarRental.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTime?>("InvoiceIssuedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("InvoiceKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(100)
