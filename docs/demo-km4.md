@@ -14,7 +14,7 @@ Karty: aplikacja (https://app-carrentals-broker.azurewebsites.net), Swagger Car 
 ## 2. Klient (4 min)
 
 1. Strona główna, wybór marki i modelu, wyszukiwarka z filtrami i stronicowaniem.
-2. Szczegóły auta, wycena (daty, wiek, staż, miasto). Oferta z ceną dzienną, ubezpieczeniem i ważnością 10 minut.
+2. Szczegóły auta, wycena (daty, wiek, staż, miasto). Oferta z ceną dzienną, ubezpieczeniem i ważnością 10 minut. Zalogowany użytkownik dostaje też mail z linkiem do tych wyników, link działa 10 minut.
 3. "Wynajmij" bez logowania przenosi do logowania Entra ID i wraca na stronę auta.
 4. Formularz wynajmu z danymi z profilu, potwierdzenie. Status zmienia się z "Czeka" na "Potwierdzone".
 5. Skrzynka: mail o potwierdzeniu z linkiem do strony wynajmów. Kopia tego maila na skrzynce wypożyczalni.
@@ -39,7 +39,6 @@ Karty: aplikacja (https://app-carrentals-broker.azurewebsites.net), Swagger Car 
 ## 5. Czego nie ma i dlaczego (1 min)
 
 - API prowadzącego i API drugiej grupy czekają na adres i klucz. Podpięcie to sama konfiguracja (`scripts/azure/enable-provider.sh`, opis w docs/podpiecie-zewnetrznego-api.md), a klient HTTP ma testy na fałszywym serwerze.
-- Mail z linkiem do wyników wyszukiwania nie jest zrobiony.
 
 ## Plan B
 

@@ -49,6 +49,11 @@ export function createQuote(request: QuoteRequest, signal?: AbortSignal) {
   return api.post<QuoteResult>(`${BASE}/offers`, request, signal)
 }
 
+// Wyniki wyszukiwania z linku w mailu (ważne 10 minut, potem 410)
+export function getSavedQuote(ids: string, signal?: AbortSignal) {
+  return api.get<QuoteResult>(`${BASE}/offers/saved?ids=${encodeURIComponent(ids)}`, signal)
+}
+
 // Wynajem (Moje wypożyczenia)
 export function createRental(request: CreateRentalRequest) {
   return api.post<RentalResponse>(`${BASE}/rentals`, request)

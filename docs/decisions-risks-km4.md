@@ -22,7 +22,7 @@ Kontekst: opis projektu wymaga faktury mailem po potwierdzeniu zwrotu. Na KM3 pr
 
 Decyzja: `InvoicePdf` (backend/CarRental.Api/Invoices) sam składa plik PDF 1.4 z wbudowanymi fontami Helvetica. Polskie litery dostają własne kody w `/Differences`, bo nie mieszczą się w standardowym kodowaniu. Po potwierdzeniu zwrotu Car Rental API robi fakturę (ceny z oferty, netto i VAT 23% liczone z kwoty brutto), a potem równolegle (`Task.WhenAll`) zapisuje ją w magazynie plików i wysyła klientowi w mailu jako załącznik. Błąd faktury albo maila nie cofa zwrotu, trafia do logu.
 
-Konsekwencje: zero nowych paczek, faktura działa tak samo lokalnie i na Azure. Układ faktury jest prosty i przy bardziej złożonym dokumencie (logo, tabele na wiele stron) trzeba by jednak wziąć bibliotekę. Numer faktury, klucz pliku PDF i datę wystawienia zapisujemy w tabeli Rentals (kolumny InvoiceNumber, InvoiceKey, InvoiceIssuedAtUtc, migracja AddRentalInvoice). Na początku chcieliśmy obejść się bez migracji, ale wtedy faktury w Blobie nie dało się powiązać z wynajmem inaczej niż przez log. Teraz widać to jednym zapytaniem SQL. Dane zapisujemy także wtedy, gdy plik się zapisał, a mail nie wyszedł. Maila z linkiem do wyników wyszukiwania nie robimy, wynik wyceny jest w aplikacji ważny 10 minut.
+Konsekwencje: zero nowych paczek, faktura działa tak samo lokalnie i na Azure. Układ faktury jest prosty i przy bardziej złożonym dokumencie (logo, tabele na wiele stron) trzeba by jednak wziąć bibliotekę. Numer faktury, klucz pliku PDF i datę wystawienia zapisujemy w tabeli Rentals (kolumny InvoiceNumber, InvoiceKey, InvoiceIssuedAtUtc, migracja AddRentalInvoice). Na początku chcieliśmy obejść się bez migracji, ale wtedy faktury w Blobie nie dało się powiązać z wynajmem inaczej niż przez log. Teraz widać to jednym zapytaniem SQL. Dane zapisujemy także wtedy, gdy plik się zapisał, a mail nie wyszedł.
 
 ## Decyzja 4: mail okresowy z przypomnieniem o zwrocie, bez nowej kolumny w bazie
 
@@ -35,6 +35,16 @@ Godzinę zmienia `Worker__ReminderHourUtc` (wartość -1 wyłącza przypomnienia
 ## Decyzja 5: zdjęcia aut w proporcji 16:9 bez przycinania
 
 Zdjęcia w Blob Storage mają proporcje od 1,6:1 do 2:1. Wcześniej ramka miała 3:2 i `object-fit: cover`, więc przód i tył auta były ucięte. Teraz ramka ma 16:9 i `object-fit: contain`. Auto widać całe, a przy węższych zdjęciach zostaje wąski pasek tła.
+
+## Decyzja 6: mail z linkiem do wyników wyszukiwania wysyła Broker
+
+Opis projektu mówi, że gdy adres email jest dostępny, użytkownik dostaje link do wyników wyszukiwania ważny 10 minut. Wyniki zna tylko Broker (zbiera oferty z kilku wypożyczalni), więc ten jeden mail wysyła Broker. Maile o wynajmie i zwrocie dalej wysyła wypożyczalnia.
+
+- Mail idzie tylko do zalogowanego użytkownika, na adres z profilu. Anonim nie podaje adresu, więc maila nie dostaje.
+- Link prowadzi na stronę auta z parametrem `wyniki` (identyfikatory zapisanych ofert). Strona pokazuje te same oferty bez pytania wypożyczalni jeszcze raz.
+- Link działa 10 minut od wyceny. Potem `GET /api/v1/offers/saved` zwraca 410, a strona prosi o sprawdzenie ceny jeszcze raz.
+- Odczyt zapisanych ofert nie wymaga logowania. Identyfikatory są losowe (GUID), a w odpowiedzi są tylko ceny, bez danych osobowych. Wynająć z takiej oferty może dalej tylko zalogowany użytkownik.
+- Broker używa tego samego zasobu Azure Communication Services co wypożyczalnia. Bez ustawień mail trafia tylko do logu. Błąd wysyłki nie psuje wyceny.
 
 ## Najważniejsze ryzyka
 

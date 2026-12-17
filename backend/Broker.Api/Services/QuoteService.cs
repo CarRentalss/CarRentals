@@ -2,7 +2,9 @@ using Broker.Api.Auth;
 using Broker.Api.Contracts;
 using Broker.Api.Data;
 using Broker.Api.Domain;
+using Broker.Api.Mailing;
 using Broker.Api.Providers;
+using Microsoft.EntityFrameworkCore;
 
 namespace Broker.Api.Services;
 
@@ -17,11 +19,17 @@ public sealed class QuoteService(
     ProfileService profiles,
     ICurrentUser currentUser,
     BrokerDbContext db,
-    TimeProvider clock)
+    TimeProvider clock,
+    SearchResultsMailer mailer)
 {
     private const int MinDriverAge = 18;
+    private const int MaxSavedIds = 10;
 
-    public async Task<ServiceResult<QuoteResult>> CreateAsync(QuoteRequest request, CancellationToken cancellationToken)
+    /// <param name="request">Dane wyceny.</param>
+    /// <param name="baseUrl">Adres strony z bieżącego żądania, do linku w mailu z wynikami.</param>
+    /// <param name="cancellationToken">Anulowanie.</param>
+    public async Task<ServiceResult<QuoteResult>> CreateAsync(
+        QuoteRequest request, string? baseUrl, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -148,12 +156,83 @@ public sealed class QuoteService(
                 offer.ExpiresAtUtc));
         }
 
+        var sorted = offers.OrderBy(o => o.TotalPrice).ToList();
+
         if (offers.Count > 0)
         {
             await db.SaveChangesAsync(cancellationToken);
+
+            // Wymaganie: jak znamy adres, użytkownik dostaje link do wyników ważny 10 minut.
+            // Anonim adresu nie podaje, więc maila nie ma.
+            var email = string.IsNullOrWhiteSpace(profile?.Email) ? currentUser.Email : profile.Email;
+            if (profile is not null && !string.IsNullOrWhiteSpace(email))
+            {
+                await mailer.SendAsync(email, profile.FirstName, providerCode, carId, sorted, baseUrl, cancellationToken);
+            }
         }
 
-        return new QuoteResult(offers.OrderBy(o => o.TotalPrice).ToList(), result.Skipped);
+        return new QuoteResult(sorted, result.Skipped);
+    }
+
+    /// <summary>
+    /// Wyniki wyszukiwania z linku w mailu. Identyfikatory ofert są losowe i nie da się ich zgadnąć,
+    /// a odpowiedź ma tylko ceny, więc nie wymagamy logowania. Link działa 10 minut od wyceny.
+    /// </summary>
+    public async Task<ServiceResult<QuoteResult>> GetSavedAsync(string? ids, CancellationToken cancellationToken)
+    {
+        var parsed = new List<Guid>();
+        foreach (var part in (ids ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Guid.TryParse(part, out var id))
+            {
+                return ServiceError.Validation("ids", "Nieprawidłowy link do wyników.");
+            }
+
+            parsed.Add(id);
+        }
+
+        if (parsed.Count == 0 || parsed.Count > MaxSavedIds)
+        {
+            return ServiceError.Validation("ids", "Nieprawidłowy link do wyników.");
+        }
+
+        var quotes = await db.Quotes.AsNoTracking()
+            .Include(q => q.Provider)
+            .Where(q => parsed.Contains(q.Id))
+            .ToListAsync(cancellationToken);
+
+        if (quotes.Count == 0)
+        {
+            return ServiceError.NotFound("Nie znaleziono wyników wyszukiwania.");
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var valid = quotes
+            .Where(q => !q.IsExpired(now) && q.CreatedAtUtc.AddMinutes(SearchResultsMailer.LinkMinutes) > now)
+            .OrderBy(q => q.TotalPrice)
+            .Select(q => new ProviderOffer(
+                q.Id,
+                q.Provider?.Code ?? string.Empty,
+                q.Provider?.Name ?? string.Empty,
+                q.ProviderOfferId,
+                q.ProviderCarId,
+                q.CarLabel,
+                q.DailyPrice,
+                q.DailyInsurancePrice,
+                q.TotalPrice,
+                q.Currency,
+                q.StartDate,
+                q.EndDate,
+                Math.Max(1, q.EndDate.DayNumber - q.StartDate.DayNumber),
+                q.ExpiresAtUtc))
+            .ToList();
+
+        if (valid.Count == 0)
+        {
+            return ServiceError.Gone("Link do wyników wygasł. Sprawdź cenę jeszcze raz.");
+        }
+
+        return new QuoteResult(valid, []);
     }
 
     /// <summary>Które auto u której wypożyczalni wyceniamy: wybrane + podobne u pozostałych (ta sama marka, model, lokalizacja).</summary>
