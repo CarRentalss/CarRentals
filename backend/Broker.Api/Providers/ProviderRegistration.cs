@@ -1,4 +1,5 @@
 using Broker.Api.Providers.Generic;
+using Broker.Api.Providers.LecturerApi;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
@@ -40,6 +41,14 @@ public static class ProviderRegistration
         var keys = new List<string>();
         foreach (var section in configuration.GetSection(ProvidersOptions.SectionName).GetChildren())
         {
+            if (string.Equals(section["Type"], LecturerCarRentalClient.LecturerType, StringComparison.OrdinalIgnoreCase))
+            {
+                // API prowadzącego ma własny adapter, ale ustawienia czyta z tej samej sekcji (adres, OAuth2)
+                keys.Add(section.Key);
+                AddLecturerProvider(services, section);
+                continue;
+            }
+
             if (!string.Equals(section["Type"], GenericProviderOptions.GenericType, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
@@ -69,6 +78,28 @@ public static class ProviderRegistration
         }
 
         return keys;
+    }
+
+    private static void AddLecturerProvider(IServiceCollection services, IConfigurationSection section)
+    {
+        var key = section.Key;
+        services.AddOptions<GenericProviderOptions>(key).Bind(section);
+
+        var clientName = LecturerCarRentalClient.HttpClientName(key);
+        services.AddHttpClient(clientName, (sp, http) =>
+        {
+            var settings = sp.GetRequiredService<IOptionsMonitor<GenericProviderOptions>>().Get(key);
+            // Limit pilnuje sam adapter (TimeoutSeconds), HttpClient ma zapas, żeby nie ucinał wcześniej
+            http.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds + 5);
+        });
+
+        services.AddTransient<ICarRentalProvider>(sp => new LecturerCarRentalClient(
+            key,
+            sp.GetRequiredService<IOptionsMonitor<GenericProviderOptions>>().Get(key),
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(clientName),
+            sp.GetRequiredService<OAuthTokenCache>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<LecturerCarRentalClient>>()));
     }
 
     /// <summary>Adres i limit czasu jednej wypożyczalni (np. Providers:Our).</summary>
