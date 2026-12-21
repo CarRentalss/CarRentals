@@ -251,6 +251,10 @@ Lokalnie klucz drugiej grupy to `dev-other-group-key-change-me` (tylko Developme
 - CarRental DB: Cars, Offers, Rentals. Broker DB: Providers, UserProfiles, Quotes. Indeksy i klucze obce są opisane w [docs/er-diagram.md](docs/er-diagram.md).
 - Seed: 12 aut w CarRental DB i 3 wypożyczalnie w Broker DB (`HasData`, więc seed jest w migracji).
 
+## API prowadzącego
+
+Broker ma adapter do API prowadzącego (OAuth2, wycena po liczbie dni, akceptacja wynajmu). Opis, decyzje i włączenie na Azure: [docs/api-prowadzacego.md](docs/api-prowadzacego.md). Dane logowania są tylko w App Settings, nie w repo.
+
 ## Testy
 
 Test obciążeniowy (50 połączeń naraz, `scripts/load-test.ps1`) i jego wynik są w [docs/load-test-km4.md](docs/load-test-km4.md). Scenariusz pokazu na KM4: [docs/demo-km4.md](docs/demo-km4.md).

@@ -74,7 +74,8 @@ public sealed class CatalogService(
             .Where(c => Matches(c.Make, query.Make))
             .Where(c => Matches(c.Model, query.Model))
             .Where(c => query.Year is null || c.Year == query.Year)
-            .Where(c => Matches(c.Location, query.Location))
+            // Wypożyczalnia, która nie podaje miasta (API prowadzącego), pasuje do każdego miasta
+            .Where(c => c.Location is null || Matches(c.Location, query.Location))
             .OrderBy(c => c.Make, StringComparer.OrdinalIgnoreCase)
             .ThenBy(c => c.Model, StringComparer.OrdinalIgnoreCase)
             .ThenByDescending(c => c.Year)
