@@ -148,6 +148,24 @@ public sealed class RentalService(
         return ToResponse(rental);
     }
 
+    /// <summary>
+    /// Sprawdza czekające wnioski wszystkich klientów (proces w tle). Starszych niż doba już nie pytamy.
+    /// Zwraca, ile wniosków czekało.
+    /// </summary>
+    public async Task<int> RefreshPendingAsync(CancellationToken cancellationToken)
+    {
+        var since = clock.GetUtcNow().UtcDateTime.AddDays(-1);
+        var pending = await db.Rentals
+            .Include(r => r.Provider)
+            .Where(r => r.Status == RentalStatus.Pending && r.CreatedAtUtc > since)
+            .OrderBy(r => r.CreatedAtUtc)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        await RefreshAsync(pending, cancellationToken);
+        return pending.Count;
+    }
+
     /// <summary>Zgłoszenie zwrotu. Broker wysyła email kierowcy z wniosku, bo wypożyczalnia po nim sprawdza właściciela.</summary>
     public async Task<ServiceResult<RentalResponse>> RequestReturnAsync(Guid rentalId, CancellationToken cancellationToken)
     {

@@ -69,12 +69,21 @@ Plan B1 ma jeden rdzeń, a stoją na nim trzy aplikacje. Po wdrożeniu startowa�
 
 Mocniejszy plan (B2, dwa rdzenie) też by pomógł, ale kosztuje dwa razy tyle z kredytu studenckiego.
 
+## Decyzja 9: maile w kolejce i wynajem, którego nie gubi zamknięta karta
+
+Testy na żywej stronie 24.12 pokazały dwa problemy. Po kilku mailach w godzinie Azure odmawiał wysyłki (429), a nasze API czekało na nią w trakcie żądania, więc pracownik dostawał błąd, choć zwrot był zapisany. Drugi: klient, który zamknął stronę w trakcie zgłaszania zwrotu, zostawał z aktywnym wynajmem, a wypożyczalnia miała już zwrot.
+
+- Maile z Car Rental API i Workera idą przez kolejkę w pamięci (`EmailQueueWorker`). Po odmowie czekamy tyle, ile każe Azure, i próbujemy jeszcze raz. Restart gubi maile z kolejki, ale dane i faktura są wtedy zapisane.
+- Darmowa domena Azure ma limit 5 maili na minutę i 10 na godzinę na całą subskrypcję. Kopie dla wypożyczalni pomijamy, gdy w ostatniej godzinie wyszły już 4 maile, żeby limitu starczyło dla klientów.
+- Broker nie przerywa wynajmu ani zwrotu, gdy klient zamknie kartę. Gdy wypożyczalnia mówi, że zwrot już ma, Broker bierze jej status.
+- Czekające wnioski Broker sprawdza co 20 sekund w tle (`PendingRentalWorker`). Prowadzący wymaga akceptacji w ciągu kilku minut, a wcześniej wysyłaliśmy ją tylko przy otwartej stronie.
+
 ## Najważniejsze ryzyka
 
 | Ryzyko | Mitygacja |
 |---|---|
 | Do KM4 nie dostaliśmy adresu ani klucza API prowadzącego i drugiej grupy. Punkty za dwa obce API mogą przepaść. | Dostawca z konfiguracji (`ConfigurableHttpProvider`) jest gotowy i przetestowany na atrapie HTTP. Włączenie to jedno polecenie (`scripts/azure/enable-provider.sh`). Jak dane dojdą nawet w dniu oddania, podpinamy bez wdrożenia kodu. |
-| Maile idą z domeny Azure managed (`azurecomm.net`), więc mogą wpadać do spamu, a limit to kilkadziesiąt maili na godzinę. | Na demo podajemy we wniosku własny adres i sprawdzamy też spam. Limit wystarcza na demo i testy. Własna domena to zmiana samej konfiguracji ACS. |
+| Maile idą z domeny Azure managed (`azurecomm.net`), więc mogą wpadać do spamu, a limit to 5 maili na minutę i 10 na godzinę. | Na demo podajemy we wniosku własny adres i sprawdzamy też spam. Limit starcza na dwa pełne wynajmy w godzinie, reszta maili czeka w kolejce i dochodzi później. Własna domena to zmiana samej konfiguracji ACS. |
 | Testy E2E po wdrożeniu zależą od Azure (zimny start App Service, sieć agenta). Czerwony etap E2E nie zawsze znaczy błąd w kodzie. | Jedna ponowna próba w CI, limit 60 sekund na test, raport HTML ze zrzutem ekranu jako artefakt. Te same testy przechodzą wcześniej na mocku, więc widać, czy problem jest w kodzie, czy w środowisku. |
 | Zapora Azure SQL wpuszcza tylko dodane adresy IP, a nasze adresy się zmieniają. | Aplikacje łączą się przez regułę dla usług Azure, więc demo nie zależy od zapory. Podgląd bazy z portalu wymaga dodania bieżącego IP, robimy to przed demo. |
 | Kredyt Azure for Students się kończy albo subskrypcja wygasa przed oceną. | Sprawdzamy stan kredytu przed demo. Plan B to `docker compose up` lokalnie, opisany w README. |

@@ -56,6 +56,7 @@ public sealed class BrokerApiFactory(Func<HttpMessageHandler> carRentalHandler) 
                 ["Database:ApplyMigrationsOnStartup"] = "false",
                 ["Quotes:CleanupEnabled"] = "false",
                 ["Catalog:WarmupEnabled"] = "false",
+                ["Rentals:PendingCheckEnabled"] = "false",
                 ["Swagger:Enabled"] = "false"
             });
         });

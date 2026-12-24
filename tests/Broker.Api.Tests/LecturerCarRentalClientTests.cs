@@ -147,11 +147,12 @@ public sealed class LecturerCarRentalClientTests
         Assert.Equal(HttpMethod.Post, call.Method);
         Assert.Equal($"https://rent6.test/vehicles/Quote/{QuoteId}/Rent", call.Uri.ToString());
         using var sent = JsonDocument.Parse(call.Body!);
-        Assert.Equal("2027-01-10T00:00:00Z", sent.RootElement.GetProperty("startDate").GetString());
+        // Bez strefy: na datę z "Z" API prowadzącego odpowiada 500
+        Assert.Equal("2027-01-10T00:00:00", sent.RootElement.GetProperty("startDate").GetString());
     }
 
     [Fact]
-    public async Task CreateRentalAsync_Provider500_RetriesOnceWithoutTimeZone()
+    public async Task CreateRentalAsync_Provider500_RetriesOnceWithTimeZone()
     {
         var handler = new StubHttpHandler((request, body) =>
         {
@@ -161,8 +162,8 @@ public sealed class LecturerCarRentalClientTests
             }
 
             return body!.Contains("T00:00:00Z", StringComparison.Ordinal)
-                ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
-                : StubHttpHandler.Json(HttpStatusCode.OK, $$"""{"rentId":"{{RentId}}","status":"InProgress"}""");
+                ? StubHttpHandler.Json(HttpStatusCode.OK, $$"""{"rentId":"{{RentId}}","status":"InProgress"}""")
+                : new HttpResponseMessage(HttpStatusCode.InternalServerError);
         });
         var client = Create(handler, "https://rent9500.test");
 
@@ -173,7 +174,7 @@ public sealed class LecturerCarRentalClientTests
         var calls = handler.Requests.Where(r => r.Uri.Host == "rent9500.test").ToList();
         Assert.Equal(2, calls.Count);
         using var sent = JsonDocument.Parse(calls[1].Body!);
-        Assert.Equal("2027-01-10T00:00:00", sent.RootElement.GetProperty("startDate").GetString());
+        Assert.Equal("2027-01-10T00:00:00Z", sent.RootElement.GetProperty("startDate").GetString());
     }
 
     [Fact]

@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Broker.Api.Contracts;
+using Broker.Api.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Broker.Api.Tests;
 
@@ -184,6 +186,23 @@ public sealed class RentalEndpointTests : IAsyncLifetime
         Assert.Equal(RentalStatus.Confirmed, rental.Status);
         Assert.True(rental.CanRequestReturn);
         Assert.Contains(_carRental.Requests, r => r.Method == HttpMethod.Get && r.Path == $"/api/v1/rentals/{_carRental.RentalId}");
+        Assert.Equal(RentalStatus.Confirmed, _factory.WithDb(db => db.Rentals.Single().Status));
+    }
+
+    [Fact]
+    public async Task RefreshPendingAsync_PageClosed_UpdatesStatusWithoutTheCustomer()
+    {
+        using var client = _factory.CreateBrowserClient();
+        await BrokerApiFactory.LoginAsync(client, "jan");
+        await RentAsync(client);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var rentals = scope.ServiceProvider.GetRequiredService<RentalService>();
+            Assert.Equal(1, await rentals.RefreshPendingAsync(CancellationToken.None));
+            Assert.Equal(0, await rentals.RefreshPendingAsync(CancellationToken.None));
+        }
+
         Assert.Equal(RentalStatus.Confirmed, _factory.WithDb(db => db.Rentals.Single().Status));
     }
 

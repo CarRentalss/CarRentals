@@ -139,14 +139,15 @@ public sealed class LecturerCarRentalClient(
 
         try
         {
-            return await RentAsync(quoteId, midnight + "Z", cancellationToken);
+            return await RentAsync(quoteId, midnight, cancellationToken);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.InternalServerError)
         {
-            // Swagger mówi tylko "date-time", a na datę ze strefą serwer odpowiadał 500. Próbujemy raz bez strefy.
+            // Swagger mówi tylko "date-time". Data bez strefy działa (sprawdzone 24.12.2026), a na datę z "Z" serwer
+            // odpowiadał 500. Gdyby po ich zmianie było odwrotnie, próbujemy raz ze strefą.
             // Podwójnego wynajmu z tego nie będzie: druga próba na wynajętej już ofercie dostaje 409.
-            logger.LogWarning("Wypożyczalnia {Provider} zwróciła 500 na wynajem, ponawiam z datą bez strefy.", Code);
-            return await RentAsync(quoteId, midnight, cancellationToken);
+            logger.LogWarning("Wypożyczalnia {Provider} zwróciła 500 na wynajem, ponawiam z datą ze strefą.", Code);
+            return await RentAsync(quoteId, midnight + "Z", cancellationToken);
         }
     }
 

@@ -38,6 +38,8 @@ Stan na KM3 (10.12.2026): maile, Blob, Service Bus z Workerem, audyt z App Insig
 
 Stan na KM4 (17.12.2026): doszły testy E2E w Playwright dla trzech funkcji (przy PR na mocku Brokera, po wdrożeniu na prawdziwym dev) i mail o przyjęciu zgłoszenia zwrotu, więc klient dostaje wiadomość na każdym kroku wynajmu. Wypożyczalnia może dostawać kopie tych maili na swoją skrzynkę (`Email__StaffAddress`). Po potwierdzeniu zwrotu klient dostaje fakturę PDF w załączniku maila, a mail o potwierdzeniu wynajmu ma link do strony wynajmów (decyzje w [docs/decisions-risks-km4.md](docs/decisions-risks-km4.md)). API prowadzącego jest podpięte ([docs/api-prowadzacego.md](docs/api-prowadzacego.md)), na API drugiej grupy czekamy, a nasze API dla nich jest opisane w [docs/partner-api/README.md](docs/partner-api/README.md). Pytania: [docs/unknowns-questions-km4.md](docs/unknowns-questions-km4.md). Wersja pipeline to teraz 1.4.N.
 
+Stan na 24.12.2026: wynajem, potwierdzenie i zwrot auta z API prowadzącego działają na Azure. Pracownik widzi też zapytania i oferty, maile idą przez kolejkę, a każda funkcja ma opisany test w [docs/testowanie.md](docs/testowanie.md).
+
 ## Struktura repo
 
 ```

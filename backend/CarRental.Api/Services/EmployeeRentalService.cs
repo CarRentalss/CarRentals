@@ -146,7 +146,7 @@ public sealed class EmployeeRentalService(
                 }
             }
 
-            logger.LogInformation("Faktura {InvoiceNumber} do wynajmu {RentalId} zapisana ({InvoiceKey}) i wysłana.",
+            logger.LogInformation("Faktura {InvoiceNumber} do wynajmu {RentalId} zapisana ({InvoiceKey}) i przekazana do wysyłki.",
                 invoice.Number, rental.Id, rental.InvoiceKey);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
