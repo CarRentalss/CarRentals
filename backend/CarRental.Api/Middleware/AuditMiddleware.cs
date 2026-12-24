@@ -7,12 +7,12 @@ namespace CarRental.Api.Middleware;
 /// <summary>
 /// Audyt wywołań API: kto (broker albo pracownik), co (metoda, ścieżka), z jakim wynikiem i jak długo.
 /// Logujemy tylko nagłówki z listy dozwolonych. Nigdy x-api-key, Authorization ani Cookie.
-/// Query stringa nie logujemy (mogą być dane osobowe). Treść JSON do 4 KB z maskowaniem e-maila, imienia i nazwiska.
+/// Query stringa nie logujemy (mogą być dane osobowe). Treść żądania i odpowiedzi: tylko JSON do 4 KB, z maskowaniem danych osobowych.
 /// Gdy jest APPLICATIONINSIGHTS_CONNECTION_STRING, te logi trafiają też do Application Insights (OpenTelemetry).
 /// </summary>
 public sealed class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddleware> logger)
 {
-    /// <summary>Największa treść żądania, którą wpisujemy do audytu.</summary>
+    /// <summary>Największa treść żądania albo odpowiedzi, którą wpisujemy do audytu.</summary>
     public const int MaxLoggedBodyBytes = 4 * 1024;
 
     /// <summary>Nagłówki, które wolno zapisać w logu.</summary>
@@ -32,19 +32,24 @@ public sealed class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddlewar
         var stopwatch = Stopwatch.StartNew();
         var body = await ReadJsonBodyAsync(context.Request);
 
+        var originalBody = context.Response.Body;
+        await using var capture = new ResponseCaptureStream(originalBody, MaxLoggedBodyBytes);
+        context.Response.Body = capture;
+
         try
         {
             await next(context);
         }
         finally
         {
+            context.Response.Body = originalBody;
             stopwatch.Stop();
             var caller = context.User.FindFirst(AuthConstants.BrokerClaim)?.Value
                 ?? context.User.Identity?.Name
                 ?? "anonymous";
 
             logger.LogInformation(
-                "Audit {Method} {Path} -> {StatusCode} in {ElapsedMs} ms, caller: {Caller}, headers: {Headers}, body: {Body}, traceId: {TraceId}",
+                "Audit {Method} {Path} -> {StatusCode} in {ElapsedMs} ms, caller: {Caller}, headers: {Headers}, body: {Body}, response: {ResponseBody}, traceId: {TraceId}",
                 context.Request.Method,
                 context.Request.Path.Value,
                 context.Response.StatusCode,
@@ -52,6 +57,7 @@ public sealed class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddlewar
                 caller,
                 FormatAllowedHeaders(context.Request.Headers),
                 body ?? "-",
+                FormatResponse(context.Response.ContentType, capture),
                 Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
         }
     }
@@ -76,6 +82,22 @@ public sealed class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddlewar
         }
 
         return parts.Count == 0 ? "-" : string.Join("; ", parts);
+    }
+
+    private static string FormatResponse(string? contentType, ResponseCaptureStream capture)
+    {
+        if (capture.TotalBytes == 0)
+        {
+            return "-";
+        }
+
+        // Pliki i duże listy: sam rozmiar
+        if (contentType?.Contains("json", StringComparison.OrdinalIgnoreCase) != true || capture.CapturedOrNull() is not { } bytes)
+        {
+            return $"({capture.TotalBytes} B)";
+        }
+
+        return SensitiveDataMasker.MaskJson(Encoding.UTF8.GetString(bytes)) ?? $"({capture.TotalBytes} B)";
     }
 
     // Czytamy tylko mały JSON (bez plików multipart), a potem cofamy strumień, żeby kontroler dostał całą treść

@@ -135,10 +135,24 @@ public sealed class LecturerCarRentalClient(
         ArgumentNullException.ThrowIfNull(order);
 
         var (quoteId, startDate) = SplitOfferId(order.OfferId);
-        var body = new JsonObject
+        var midnight = startDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T00:00:00";
+
+        try
         {
-            ["startDate"] = startDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
-        };
+            return await RentAsync(quoteId, midnight + "Z", cancellationToken);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.InternalServerError)
+        {
+            // Swagger mówi tylko "date-time", a na datę ze strefą serwer odpowiadał 500. Próbujemy raz bez strefy.
+            // Podwójnego wynajmu z tego nie będzie: druga próba na wynajętej już ofercie dostaje 409.
+            logger.LogWarning("Wypożyczalnia {Provider} zwróciła 500 na wynajem, ponawiam z datą bez strefy.", Code);
+            return await RentAsync(quoteId, midnight, cancellationToken);
+        }
+    }
+
+    private async Task<ProviderRental> RentAsync(string quoteId, string startDate, CancellationToken cancellationToken)
+    {
+        var body = new JsonObject { ["startDate"] = startDate };
 
         return await SendAsync(HttpMethod.Post, $"vehicles/Quote/{Esc(quoteId)}/Rent", body, cancellationToken, async (response, ct) =>
         {

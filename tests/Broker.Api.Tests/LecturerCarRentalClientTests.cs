@@ -151,6 +151,32 @@ public sealed class LecturerCarRentalClientTests
     }
 
     [Fact]
+    public async Task CreateRentalAsync_Provider500_RetriesOnceWithoutTimeZone()
+    {
+        var handler = new StubHttpHandler((request, body) =>
+        {
+            if (IsToken(request))
+            {
+                return Token();
+            }
+
+            return body!.Contains("T00:00:00Z", StringComparison.Ordinal)
+                ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                : StubHttpHandler.Json(HttpStatusCode.OK, $$"""{"rentId":"{{RentId}}","status":"InProgress"}""");
+        });
+        var client = Create(handler, "https://rent9500.test");
+
+        var rental = await client.CreateRentalAsync(
+            new RentalOrder($"{QuoteId}@2027-01-10", "Jan", "Kowalski", "jan@example.com"), CancellationToken.None);
+
+        Assert.Equal($"{QuoteId}|{RentId}", rental.RentalId);
+        var calls = handler.Requests.Where(r => r.Uri.Host == "rent9500.test").ToList();
+        Assert.Equal(2, calls.Count);
+        using var sent = JsonDocument.Parse(calls[1].Body!);
+        Assert.Equal("2027-01-10T00:00:00", sent.RootElement.GetProperty("startDate").GetString());
+    }
+
+    [Fact]
     public async Task CreateRentalAsync_BadOfferId_ThrowsRejectedWithoutCallingApi()
     {
         var handler = new StubHttpHandler((request, _) => IsToken(request) ? Token() : new HttpResponseMessage(HttpStatusCode.OK));

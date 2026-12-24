@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace CarRental.Api.Middleware;
 
 /// <summary>
-/// Maskowanie danych osobowych przed zapisaniem do logów (e-mail, imię, nazwisko).
+/// Maskowanie danych osobowych przed zapisaniem do logów (e-mail, imię, nazwisko, notatka o zwrocie).
 /// Używane przez AuditMiddleware dla treści JSON.
 /// </summary>
 public static class SensitiveDataMasker
@@ -13,7 +13,7 @@ public static class SensitiveDataMasker
 
     /// <summary>Pola JSON z danymi osobowymi (porównanie bez wielkości liter).</summary>
     public static readonly IReadOnlySet<string> PersonalFields =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "email", "firstName", "lastName" };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "email", "firstName", "lastName", "customerName", "completedBy", "returnNote" };
 
     /// <summary>Np. z jan.kowalski@example.com robi j***@example.com.</summary>
     public static string MaskEmail(string? email)
@@ -34,7 +34,7 @@ public static class SensitiveDataMasker
         string.IsNullOrWhiteSpace(name) ? Mask : $"{name.Trim()[0]}{Mask}";
 
     /// <summary>
-    /// Zwraca JSON z zamaskowanymi polami email, firstName i lastName (na każdym poziomie zagnieżdżenia).
+    /// Zwraca JSON z zamaskowanymi polami z listy PersonalFields (na każdym poziomie zagnieżdżenia).
     /// Gdy tekst nie jest poprawnym JSON-em, zwraca null, żeby nie logować go w ogóle.
     /// </summary>
     public static string? MaskJson(string json)
