@@ -1,4 +1,4 @@
-import type { ProfileField, RentalStatus } from './api/types'
+import type { OfferState, ProfileField, RentalStatus } from './api/types'
 
 // Formatowanie dat i kwot po polsku.
 
@@ -54,6 +54,19 @@ export function todayIso(offsetDays = 0): string {
 /** "1 dzień", "3 dni". */
 export function daysLabel(days: number): string {
   return days === 1 ? '1 dzień' : `${days} dni`
+}
+
+/** "1 rok", "3 lata", "27 lat". */
+export function yearsLabel(years: number): string {
+  if (years === 1) return '1 rok'
+  const few = years % 10 >= 2 && years % 10 <= 4 && !(years % 100 >= 12 && years % 100 <= 14)
+  return `${years} ${few ? 'lata' : 'lat'}`
+}
+
+export const OFFER_STATE_LABELS: Record<OfferState, string> = {
+  Active: 'Ważna',
+  Expired: 'Wygasła',
+  Rented: 'Wynajęta',
 }
 
 export const STATUS_LABELS: Record<RentalStatus, string> = {

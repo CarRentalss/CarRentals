@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Broker.Api.Contracts;
 
@@ -62,3 +63,44 @@ public sealed class ConfirmReturnForm
 
 /// <summary>Plik pobrany z Car Rental API.</summary>
 public sealed record AttachmentFile(byte[] Content, string ContentType, string FileName);
+
+/// <summary>Stan oferty: ważna, wygasła albo już wynajęta.</summary>
+public enum OfferState
+{
+    Active,
+    Expired,
+    Rented
+}
+
+/// <summary>Filtr i stronicowanie listy ofert w panelu pracownika.</summary>
+public sealed class EmployeeOfferQuery
+{
+    [FromQuery(Name = "state")]
+    public OfferState? State { get; init; }
+
+    [FromQuery(Name = "page"), Range(1, 100_000)]
+    public int Page { get; init; } = 1;
+
+    [FromQuery(Name = "pageSize"), Range(1, 50)]
+    public int PageSize { get; init; } = 20;
+}
+
+/// <summary>Zapytanie brokera (auto, kierowca, termin) i oferta, którą na nie wystawiliśmy.</summary>
+public sealed record EmployeeOfferListItem(
+    Guid OfferId,
+    int CarId,
+    string Car,
+    string BrokerName,
+    int DriverAge,
+    int LicenseYears,
+    string Location,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    decimal DailyPrice,
+    decimal DailyInsurancePrice,
+    decimal TotalPrice,
+    string Currency,
+    DateTime CreatedAt,
+    DateTime ExpiresAt,
+    OfferState State,
+    Guid? RentalId);

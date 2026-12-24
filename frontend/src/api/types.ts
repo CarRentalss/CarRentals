@@ -164,6 +164,29 @@ export interface EmployeeRentalDetails {
   hasAttachment: boolean
 }
 
+export type OfferState = 'Active' | 'Expired' | 'Rented'
+
+/** Zapytanie brokera i oferta, którą wystawiła na nie nasza wypożyczalnia. */
+export interface EmployeeOfferListItem {
+  offerId: string
+  carId: number
+  car: string
+  brokerName: string
+  driverAge: number
+  licenseYears: number
+  location: string
+  startDate: string
+  endDate: string
+  dailyPrice: number
+  dailyInsurancePrice: number
+  totalPrice: number
+  currency: string
+  createdAt: string
+  expiresAt: string
+  state: OfferState
+  rentalId: string | null
+}
+
 export interface CreateRentalRequest {
   quoteId: string
   firstName: string

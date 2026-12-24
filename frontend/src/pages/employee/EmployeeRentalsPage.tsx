@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { getEmployeeRentals } from '../../api/broker'
 import type { RentalStatus } from '../../api/types'
 import { useApi } from '../../api/useApi'
+import { EmployeeNav } from '../../components/EmployeeNav'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { LoginAgain } from '../../components/LoginAgain'
 import { Spinner } from '../../components/Spinner'
@@ -34,6 +35,7 @@ export function EmployeeRentalsPage() {
           Wypożyczenia naszej wypożyczalni. Wynajmów innych firm tu nie widać. Zwroty do potwierdzenia są w zakładce Do
           odbioru.
         </p>
+        <EmployeeNav />
       </header>
 
       <div className="tabs" role="group" aria-label="Filtr statusu">

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using CarRental.Api.Domain;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace CarRental.Api.Contracts;
 
@@ -128,6 +129,50 @@ public sealed record EmployeeRentalDetails(
     string? CompletedBy,
     string? ReturnNote,
     bool HasAttachment);
+
+/// <summary>Stan oferty: ważna, wygasła albo już wynajęta.</summary>
+public enum OfferState
+{
+    Active,
+    Expired,
+    Rented
+}
+
+/// <summary>Filtr i stronicowanie listy ofert w panelu pracownika.</summary>
+public sealed class EmployeeOfferQuery
+{
+    [FromQuery(Name = "state")]
+    public OfferState? State { get; init; }
+
+    [FromQuery(Name = "page"), Range(1, 100_000)]
+    public int Page { get; init; } = 1;
+
+    [FromQuery(Name = "pageSize"), Range(1, 50)]
+    public int PageSize { get; init; } = 20;
+}
+
+/// <summary>Zapytanie brokera (auto, kierowca, termin) i oferta, którą na nie wystawiliśmy.</summary>
+public sealed record EmployeeOfferListItem(
+    Guid OfferId,
+    int CarId,
+    string Car,
+    string BrokerName,
+    int DriverAge,
+    int LicenseYears,
+    string Location,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    decimal DailyPrice,
+    decimal DailyInsurancePrice,
+    decimal TotalPrice,
+    string Currency,
+    DateTime CreatedAt,
+    DateTime ExpiresAt,
+    OfferState State,
+    Guid? RentalId);
+
+/// <summary>Jedna strona ofert.</summary>
+public sealed record EmployeeOfferPage(IReadOnlyList<EmployeeOfferListItem> Items, int Page, int PageSize, int TotalCount, int TotalPages);
 
 /// <summary>Formularz potwierdzenia zwrotu (multipart/form-data).</summary>
 public sealed class ConfirmReturnForm

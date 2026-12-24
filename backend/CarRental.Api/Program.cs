@@ -83,6 +83,7 @@ builder.Services.AddScoped<CarCatalogService>();
 builder.Services.AddScoped<OfferService>();
 builder.Services.AddScoped<RentalService>();
 builder.Services.AddScoped<EmployeeRentalService>();
+builder.Services.AddScoped<EmployeeOfferService>();
 builder.Services.AddScoped<RentalConfirmationProcessor>();
 
 // ---------- Usługi Azure (Blob, Service Bus, ACS Email) ----------

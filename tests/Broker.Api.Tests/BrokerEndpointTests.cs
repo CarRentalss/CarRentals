@@ -360,6 +360,18 @@ public sealed class BrokerEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetEmployeeOffers_UserWithoutEmployeeRole_Returns403()
+    {
+        using var client = _factory.CreateBrowserClient();
+        await BrokerApiFactory.LoginAsync(client, "jan");
+
+        using var response = await client.GetAsync("/api/v1/employee/offers");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(_carRental.Requests);
+    }
+
+    [Fact]
     public async Task GetUnknownApiRoute_Returns404ProblemInsteadOfIndexHtml()
     {
         using var client = _factory.CreateBrowserClient();

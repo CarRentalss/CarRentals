@@ -5,10 +5,12 @@ import type {
   CarListItem,
   CarSearchParams,
   CreateRentalRequest,
+  EmployeeOfferListItem,
   EmployeeRentalDetails,
   EmployeeRentalListItem,
   MakeModels,
   MeResponse,
+  OfferState,
   PagedResult,
   ProfileResponse,
   QuoteRequest,
@@ -142,6 +144,10 @@ export function getEmployeeRentals(status: RentalStatus | undefined, signal?: Ab
 
 export function getEmployeeRental(rentalId: string, signal?: AbortSignal) {
   return api.get<EmployeeRentalDetails>(`${BASE}/employee/rentals/${encodeURIComponent(rentalId)}`, signal)
+}
+
+export function getEmployeeOffers(state: OfferState | undefined, page: number, signal?: AbortSignal) {
+  return api.get<PagedResult<EmployeeOfferListItem>>(`${BASE}/employee/offers${query({ state, page })}`, signal)
 }
 
 export function confirmReturn(rentalId: string, note: string, file: File) {

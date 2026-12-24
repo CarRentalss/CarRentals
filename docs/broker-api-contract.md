@@ -42,6 +42,7 @@ Kod kontraktów: `backend/Broker.Api/Contracts/*.cs`. Swagger Brokera: `http://l
 | `GET /api/v1/profile` | zalogowany | profil |
 | `PUT /api/v1/profile` | zalogowany | zapis profilu |
 | `GET /api/v1/employee/rentals?status=` | rola Employee | lista wynajmów naszej firmy |
+| `GET /api/v1/employee/offers?state=&page=&pageSize=` | rola Employee | zapytania i oferty wystawione przez naszą firmę |
 | `GET /api/v1/employee/rentals/{rentalId}` | rola Employee | szczegóły wynajmu |
 | `POST /api/v1/employee/rentals/{rentalId}/confirm-return` | rola Employee | P2: potwierdzenie zwrotu (multipart) |
 | `GET /api/v1/employee/rentals/{rentalId}/attachment` | rola Employee | P2: pobranie załącznika |
@@ -388,6 +389,46 @@ Rola `Employee` (brak sesji `401`, brak roli `403`). Broker woła `GET /api/v1/e
 ```
 
 Błędy: `400` (zły status), `401`, `403`, `503` (Car Rental API nie odpowiada).
+
+### GET /api/v1/employee/offers?state=Active&page=1&pageSize=20
+
+Rola `Employee`, tak samo jak wyżej. Zapytania brokerów (auto, wiek i staż kierowcy, termin) i oferty, które wystawiła na nie nasza wypożyczalnia, od najnowszej. Widać zapytania wszystkich brokerów, nie tylko naszego.
+
+`state` (opcjonalny): `Active` (ważna), `Expired` (wygasła bez wynajmu), `Rented` (powstał z niej wynajem). `pageSize` 1..50, domyślnie 20.
+
+200:
+```json
+{
+  "items": [
+    {
+      "offerId": "0b9f9c1e-1111-4b8e-9b1a-1d2f3a4b5c6d",
+      "carId": 1,
+      "car": "Toyota Corolla (2022)",
+      "brokerName": "OurBroker",
+      "driverAge": 27,
+      "licenseYears": 3,
+      "location": "Warszawa",
+      "startDate": "2027-01-10",
+      "endDate": "2027-01-13",
+      "dailyPrice": 180.0,
+      "dailyInsurancePrice": 35.0,
+      "totalPrice": 645.0,
+      "currency": "PLN",
+      "createdAt": "2027-01-02T09:00:00Z",
+      "expiresAt": "2027-01-02T09:10:00Z",
+      "state": "Rented",
+      "rentalId": "8f6c1c1e-4c43-4b8e-9b1a-1d2f3a4b5c6d"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1,
+  "skippedProviders": []
+}
+```
+
+Błędy: `400` (zły stan albo strona), `401`, `403`, `503` (Car Rental API nie odpowiada).
 
 ### GET /api/v1/employee/rentals/{rentalId}
 
