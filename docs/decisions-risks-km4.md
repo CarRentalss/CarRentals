@@ -6,7 +6,7 @@ Kontekst: arkusz chce testów E2E dla co najmniej 3 funkcji. Prawdziwe E2E potrz
 
 Decyzja: testy są w `tests/e2e` (Playwright, Chromium) i chodzą w dwóch trybach z tym samym kodem. Przy każdym PR idą na zbudowanym React i udawanym Brokerze (`mock-broker.mjs`, auta i ceny z seeda). Po wdrożeniu z main idą jeszcze raz na prawdziwym dev (React, Broker API, Car Rental API, Azure SQL), adres w zmiennej `E2E_BASE_URL`. Pokryte funkcje: wyszukiwanie aut (filtry, stronicowanie), szczegóły auta z wyceną, dostęp i prywatność (strony po zalogowaniu, baner ciasteczek).
 
-Konsekwencje: PR nie przejdzie, jak zepsujemy coś w interfejsie. Etap E2E po Deploy pokazuje, czy wdrożona wersja naprawdę działa od przeglądarki do bazy. Scenariusze z logowaniem (wynajem, zwrot, panel pracownika) zostają w testach integracyjnych .NET, bo logowanie Entra w testach wymagałoby trzymania hasła w pipeline.
+Konsekwencje: PR nie przejdzie, jak zepsujemy coś w interfejsie. Etap E2E po Deploy pokazuje, czy wdrożona wersja naprawdę działa od przeglądarki do bazy. Scenariusze z logowaniem (wynajem, zwrot, panel pracownika) chodzą w przeglądarce tylko na mocku, a na dev są pomijane, bo logowanie Entra w testach wymagałoby trzymania hasła w pipeline. Reguły po stronie serwera sprawdzają testy integracyjne .NET.
 
 ## Decyzja 2: mail na każdym kroku wynajmu, wysyła go nasza wypożyczalnia
 
