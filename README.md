@@ -165,7 +165,7 @@ Reguły wymusza ruleset na GitHubie (main i develop), który ustawia Jaga: PR z 
 
 ## Wersje
 
-Numer builda ma format 1.<numer checkpointu>.<kolejny build>, np. 1.2.17. Ustawiamy go w `azure-pipelines.yml` (`name: $(Major).$(Minor).$(Rev:r)`, Minor = numer checkpointu, licznik zeruje się sam po zmianie Minor). Ten sam numer idzie do assembly (`-p:Version`), do stopki frontu (`VITE_APP_VERSION`) i do ustawienia `APP_VERSION` na App Service, więc widać, która wersja jest wdrożona. Na koniec sprintu tag `v1.<KM>.0` na main.
+Numer builda ma format 1.<numer checkpointu>.<kolejny build>, np. 1.2.17. Ustawiamy go w `azure-pipelines.yml` (`name: $(Major).$(Minor).$(Rev:r)`, Minor = numer checkpointu, licznik zeruje się sam po zmianie Minor). Ten sam numer idzie do assembly (`-p:Version`), do stopki frontu (`VITE_APP_VERSION`) i do `/health`, więc widać, która wersja jest wdrożona. Na koniec sprintu tag `v1.<KM>.0` na main.
 
 ## Konwencja tras
 
@@ -334,9 +334,9 @@ Zasoby i ustawienia zakłada skrypt `scripts/azure/setup-km3.sh` (Cloud Shell, p
 
 Pipeline Jagna676.CarRentals w ADO uruchamia się przy każdym PR do develop i main oraz po każdym merge'u.
 
-- Build: npm ci, skan paczek npm (`npm audit --audit-level=high`), lint, build Reacta i kopia `frontend/dist` do `wwwroot` Brokera; restore, skan paczek NuGet (`dotnet list package --vulnerable --include-transitive`, przerywa build), build z analizatorami Roslyn i wersją, publish obu API i CarRental.Worker, bundle migracji EF dla obu baz. Artefakty: `carrental-api`, `carrental-worker`, `broker-api`, `efbundles`.
+- Build: npm ci, skan paczek npm (`npm audit --audit-level=high`), lint, build Reacta i kopia `frontend/dist` do `wwwroot` Brokera; restore, skan paczek NuGet (`dotnet list package --vulnerable --include-transitive`, przerywa build), build z analizatorami Roslyn i wersją, publish obu API i CarRental.Worker (ReadyToRun), bundle migracji EF dla obu baz. Artefakty: `carrental-api`, `carrental-worker`, `broker-api`, `efbundles`.
 - Test: `dotnet test` całej solucji (też testy bazy w Testcontainers, agent ubuntu-latest ma Dockera), raport pokrycia (coverlet) w zakładce Code Coverage, próg pokrycia liniami 40% (`minCoverage`), testy frontu (Vitest) w zakładce Tests, testy E2E (Playwright) na zbudowanym React i mocku Brokera.
-- Deploy (tylko z main, environment `dev`): migracje obu baz przez bundle, Car Rental API, CarRental.Worker (gdy jest App Service `app-carrentals-worker`) i Broker API (z Reactem) na App Service, `APP_VERSION`, smoke test `GET /health`.
+- Deploy (tylko z main, environment `dev`): migracje obu baz przez bundle, Car Rental API, CarRental.Worker (gdy jest App Service `app-carrentals-worker`) i Broker API (z Reactem) na App Service. Aplikacje idą po kolei, pipeline czeka na `/health` z nową wersją, a na końcu sprawdza listę aut przez Brokera.
 - E2E (po Deploy): te same testy Playwright na wdrożonej aplikacji dev (`e2eBaseUrl`), raport HTML jako artefakt `e2e-raport-dev`.
 
 Deploy włącza zmienna `deployToAzure` (warunek przy kompilacji YAML). Migracje w Deploy idą tylko wtedy, gdy są w repo, więc najpierw commit folderów Migrations, potem włączenie deployu. Od 17.11 jest `'true'` (service connection `sc-azure-carrentals`, variable group `carrentals-dev` i environment `dev` są założone). Zasoby Azure i kolejność kroków: [scripts/azure/README.md](scripts/azure/README.md).

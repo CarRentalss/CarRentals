@@ -62,7 +62,7 @@ Query (wszystko opcjonalne):
 | `page` | int | numer strony od 1, domyślnie 1 |
 | `pageSize` | int | 1..50, domyślnie 5 |
 
-Pola `imageUrl` i `imageCredit` są opcjonalne (opis niżej przy szczegółach auta). Sortowanie: marka, model, rok malejąco, wypożyczalnia. Katalog jest w cache Brokera (domyślnie 10 min, maks. 30 min), więc `available` nie gwarantuje dostępności w terminie; sprawdza to dopiero wycena.
+Pola `imageUrl` i `imageCredit` są opcjonalne (opis niżej przy szczegółach auta). Sortowanie: marka, model, rok malejąco, wypożyczalnia. Katalog jest w cache Brokera (proces w tle odświeża go co 8 min, najdłużej leży 30 min), więc `available` nie gwarantuje dostępności w terminie; sprawdza to dopiero wycena.
 
 200:
 ```json
@@ -452,7 +452,9 @@ Rola `Employee`. `200` z plikiem (`Content-Type` jak w Car Rental API, `Content-
 | `Providers__Lecturer__Enabled`, `Providers__OtherGroup__Enabled` | `true` | KM3, domyślnie wyłączone; jedyne miejsce, gdzie włączamy wypożyczalnię |
 | `Providers__Lecturer__BaseUrl/ApiKey`, `Providers__OtherGroup__BaseUrl/ApiKey` | | adres i klucz (sekret) |
 | `Providers__<Klucz>__Auth__HeaderName` | `x-api-key` | nagłówek z kluczem; inne ustawienia (Bearer, OAuth2, ścieżki, mapowanie pól) w [podpiecie-zewnetrznego-api.md](podpiecie-zewnetrznego-api.md) |
-| `Catalog__CacheMinutes` | `10` | cache katalogu, 1..30 |
+| `Catalog__CacheMinutes` | `30` | cache katalogu, 1..30 |
+| `Catalog__RefreshMinutes` | `8` | co ile minut proces w tle pobiera katalog od nowa |
+| `Catalog__RetryAfterFailureSeconds` | `30` | ile sekund nie pytamy wypożyczalni, która nie odpowiedziała |
 | `AzureAd__Instance` | `https://login.microsoftonline.com/` | |
 | `AzureAd__TenantId` | | |
 | `AzureAd__ClientId` | | puste = bez Entra |

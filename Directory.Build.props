@@ -19,6 +19,8 @@
 
     <!-- Microsoft.Bcl.Cryptography: przechodnio przychodzi 10.0.2 z podatnoscia GHSA-jhxf-6qff-p2jg, wymuszamy poprawiona -->
     <BclCryptographyVersion Condition="'$(BclCryptographyVersion)' == ''">10.0.*</BclCryptographyVersion>
+    <!-- Plan B1 ma jeden rdzeń: bez zbierania profilu PGO aplikacja szybciej wstaje i mniej się kompiluje w trakcie pracy -->
+    <TieredPGO>false</TieredPGO>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>

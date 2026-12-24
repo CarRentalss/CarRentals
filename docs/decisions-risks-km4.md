@@ -56,6 +56,19 @@ Strona ładowała się wolno z trzech powodów: plik JS szedł bez kompresji i b
 - Mail z linkiem do wyników idzie przez kolejkę w pamięci, więc wycena na niego nie czeka. Po restarcie mail z kolejki przepada, ale link i tak działa tylko 10 minut.
 - `scripts/azure/speed-up.sh` włącza Always On i HTTP/2 i zmniejsza zdjęcia aut.
 
+## Decyzja 8: start aplikacji na planie B1
+
+Plan B1 ma jeden rdzeń, a stoją na nim trzy aplikacje. Po wdrożeniu startowały wszystkie naraz i każda sama kompilowała swój kod (JIT). Start API trwał wtedy do 230 sekund. Tyle wynosi domyślny limit App Service, więc platforma zabijała kontener i odpalała go od nowa, a to znowu zajmowało cały procesor. 24.12 API nie działało przez to 20 minut, a E2E po wdrożeniu były czerwone.
+
+- Paczki do wdrożenia są kompilowane w pipeline do kodu maszynowego (ReadyToRun), więc start zużywa dużo mniej procesora.
+- Pipeline wdraża aplikacje po kolei i czeka, aż `/health` pokaże nową wersję, zanim ruszy następną.
+- `WEBSITES_CONTAINER_START_TIME_LIMIT` ma 900 sekund, więc wolny start nie kończy się pętlą restartów.
+- Numer wersji w `/health` pochodzi z assembly. Wcześniej ustawialiśmy `APP_VERSION` w App Service, a każda zmiana ustawień to dodatkowy restart.
+- Po wdrożeniu pipeline sprawdza listę aut przez Brokera z naszą wypożyczalnią, a nie tylko `/health`.
+- Gdy wypożyczalnia nie odpowie, Broker przez 30 sekund już o nią nie pyta i pokazuje resztę ofert od razu. Wcześniej każde wejście na listę czekało pełne 15 sekund. Ostatni pobrany katalog zostaje w cache najwyżej 30 minut, tak jak w wymaganiach.
+
+Mocniejszy plan (B2, dwa rdzenie) też by pomógł, ale kosztuje dwa razy tyle z kredytu studenckiego.
+
 ## Najważniejsze ryzyka
 
 | Ryzyko | Mitygacja |
