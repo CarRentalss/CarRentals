@@ -22,7 +22,8 @@ test.describe('Szczegóły auta i wycena', () => {
   test('z listy wyników wchodzimy na stronę auta z jego danymi', async ({ page }) => {
     await page.goto('/cars?make=Toyota&model=Corolla')
 
-    await page.getByRole('link', { name: 'Szczegóły i ceny' }).first().click()
+    // Taki sam model może mieć też inna wypożyczalnia, więc klikamy auto z naszej
+    await page.locator('a[href^="/cars/our/"]').first().click()
 
     await expect(page).toHaveURL(/\/cars\/our\/\d+/)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Toyota Corolla')
@@ -35,9 +36,9 @@ test.describe('Szczegóły auta i wycena', () => {
     await page.goto('/cars/our/1')
     await askForPrice(page)
 
-    const offer = page.locator('.offer').first()
+    // Oferty są od najtańszej, a pierwsza może być z innej wypożyczalni
+    const offer = page.locator('.offer').filter({ has: page.locator('.offer__provider', { hasText: /^Car Rentals$/ }) })
     await expect(offer).toBeVisible()
-    await expect(offer.locator('.offer__provider')).toHaveText('Car Rentals')
     await expect(offer).toContainText('Cena za dzień')
     await expect(offer).toContainText('Ubezpieczenie za dzień')
     await expect(offer).toContainText('Razem za 3 dni')
