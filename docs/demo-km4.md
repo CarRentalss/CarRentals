@@ -38,7 +38,7 @@ Karty: aplikacja (https://app-carrentals-broker.azurewebsites.net), Swagger Car 
 
 ## 5. Czego nie ma i dlaczego (1 min)
 
-- API prowadzącego i API drugiej grupy czekają na adres i klucz. Podpięcie to sama konfiguracja (`scripts/azure/enable-provider.sh`, opis w docs/podpiecie-zewnetrznego-api.md), a klient HTTP ma testy na fałszywym serwerze.
+- API drugiej grupy czeka na adres i klucz. Nasze API dla nich jest gotowe (docs/partner-api). Podpięcie to sama konfiguracja (`scripts/azure/enable-provider.sh`, opis w docs/podpiecie-zewnetrznego-api.md), a klient HTTP ma testy na fałszywym serwerze.
 
 ## Plan B
 
