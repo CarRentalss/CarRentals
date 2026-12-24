@@ -32,3 +32,5 @@ az storage blob upload-batch -d cars -s ./zdjecia --pattern '*.jpg' --content-ty
 ```
 
 Lokalnie zdjęcia też się pokażą, jak ustawimy `Images__BaseUrl` (np. w docker compose: `IMAGES_BASE_URL=https://stcarrentalsjkm.blob.core.windows.net/cars/`).
+
+Po wgraniu nowych zdjęć puszczamy `scripts/azure/speed-up.sh`. Zmniejsza je do 960 px i ustawia cache na 30 dni. Podmienione zdjęcie najlepiej wgrać pod nową nazwą, bo stare przeglądarki trzymają do 30 dni.

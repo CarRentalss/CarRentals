@@ -1,6 +1,6 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { getCars, getMakes } from '../api/broker'
+import { getCar, getCars, getMakes, peekCars, peekMakes, prefetch } from '../api/broker'
 import type { MakeModels } from '../api/types'
 import { useApi } from '../api/useApi'
 import { CarImage } from '../components/CarImage'
@@ -24,15 +24,20 @@ export function SearchPage() {
   const year = parsePositiveInt(searchParams.get('year'))
   const page = parsePositiveInt(searchParams.get('page')) ?? 1
 
-  const makesFetcher = useCallback((signal: AbortSignal) => getMakes(signal), [])
-  const makes = useApi(makesFetcher)
+  const makes = useApi(getMakes, peekMakes)
 
-  const carsFetcher = useCallback(
-    (signal: AbortSignal) =>
-      getCars({ make: make || undefined, model: model || undefined, year, page, pageSize: PAGE_SIZE }, signal),
+  const params = useMemo(
+    () => ({ make: make || undefined, model: model || undefined, year, page, pageSize: PAGE_SIZE }),
     [make, model, year, page],
   )
-  const cars = useApi(carsFetcher)
+  const carsFetcher = useCallback(() => getCars(params), [params])
+  const cars = useApi(carsFetcher, () => peekCars(params))
+
+  // Następną stronę pobieramy na zapas, więc "Następna" pokazuje auta od razu
+  const totalPages = cars.data?.totalPages ?? 0
+  useEffect(() => {
+    if (params.page < totalPages) prefetch(() => getCars({ ...params, page: params.page + 1 }))
+  }, [params, totalPages])
 
   function applyFilters(filters: { make: string; model: string; year: string }) {
     const next = new URLSearchParams()
@@ -103,7 +108,7 @@ export function SearchPage() {
                     <p className="results-count">Znaleziono aut: {result.totalCount}</p>
                   </div>
                   <ul className="car-list">
-                    {result.items.map((car) => {
+                    {result.items.map((car, index) => {
                       const href = `/cars/${encodeURIComponent(car.provider)}/${encodeURIComponent(car.carId)}`
                       return (
                         <li key={`${car.provider}-${car.carId}`} className="car-card">
@@ -113,6 +118,7 @@ export function SearchPage() {
                             alt={`${car.make} ${car.model} ${car.year}`}
                             width={240}
                             height={135}
+                            priority={index < 2}
                           />
                           <div>
                             <h2 className="car-card__title">
@@ -136,7 +142,11 @@ export function SearchPage() {
                             </dl>
                             {!car.available && <span className="tag tag--warn">Chwilowo niedostępne</span>}
                           </div>
-                          <Link className="btn btn--primary" to={href}>
+                          <Link
+                            className="btn btn--primary"
+                            to={href}
+                            onPointerEnter={() => prefetch(() => getCar(car.provider, car.carId))}
+                          >
                             Szczegóły i ceny
                           </Link>
                         </li>

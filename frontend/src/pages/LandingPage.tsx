@@ -1,16 +1,18 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getMakes } from '../api/broker'
+import { getCars, getMakes, peekMakes, prefetch } from '../api/broker'
 import { useApi } from '../api/useApi'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Spinner } from '../components/Spinner'
 
 export function LandingPage() {
   const navigate = useNavigate()
-  const makesFetcher = useCallback((signal: AbortSignal) => getMakes(signal), [])
-  const { data: makes, loading, error, reload } = useApi(makesFetcher)
+  const { data: makes, loading, error, reload } = useApi(getMakes, peekMakes)
   const [make, setMake] = useState('')
   const [model, setModel] = useState('')
+
+  // Pierwsza strona wyszukiwarki na zapas, bo tam zwykle idzie się dalej
+  useEffect(() => prefetch(() => getCars({ page: 1, pageSize: 5 })), [])
 
   const models = makes?.find((m) => m.make === make)?.models ?? []
 

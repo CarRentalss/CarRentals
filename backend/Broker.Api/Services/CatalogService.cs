@@ -42,22 +42,36 @@ public sealed class CatalogService(
             }
         }
 
-        IReadOnlyList<SkippedProvider> skipped = [];
-        if (toFetch.Count > 0)
+        if (toFetch.Count == 0)
         {
-            var result = await aggregator.RunAsync(toFetch, (p, ct) => p.GetCarsAsync(ct), cancellationToken);
-            foreach (var success in result.Results)
-            {
-                var items = success.Value.Select(car => ToListItem(success.Provider, car)).ToList();
-                // Błędów nie cache'ujemy, żeby następne żądanie spróbowało jeszcze raz
-                cache.Set<IReadOnlyList<CarListItem>>(CacheKey(success.Provider.Code), items, TimeSpan.FromMinutes(options.Value.CacheMinutes));
-                cars.AddRange(items);
-            }
-
-            skipped = result.Skipped;
+            return new CatalogSnapshot(cars, []);
         }
 
-        return new CatalogSnapshot(cars, skipped);
+        var fetched = await FetchAsync(toFetch, cancellationToken);
+        cars.AddRange(fetched.Cars);
+        return new CatalogSnapshot(cars, fetched.Skipped);
+    }
+
+    /// <summary>
+    /// Pobiera katalog od wszystkich wypożyczalni i podmienia go w cache (proces w tle).
+    /// Gdy wypożyczalnia nie odpowie, zostaje jej poprzedni katalog, aż sam wygaśnie.
+    /// </summary>
+    public async Task<CatalogSnapshot> RefreshAsync(CancellationToken cancellationToken) =>
+        await FetchAsync(await registry.GetActiveAsync(cancellationToken), cancellationToken);
+
+    private async Task<CatalogSnapshot> FetchAsync(IEnumerable<ICarRentalProvider> providers, CancellationToken cancellationToken)
+    {
+        var cars = new List<CarListItem>();
+        var result = await aggregator.RunAsync(providers, (p, ct) => p.GetCarsAsync(ct), cancellationToken);
+        foreach (var success in result.Results)
+        {
+            var items = success.Value.Select(car => ToListItem(success.Provider, car)).ToList();
+            // Błędów nie cache'ujemy, żeby następne żądanie spróbowało jeszcze raz
+            cache.Set<IReadOnlyList<CarListItem>>(CacheKey(success.Provider.Code), items, TimeSpan.FromMinutes(options.Value.CacheMinutes));
+            cars.AddRange(items);
+        }
+
+        return new CatalogSnapshot(cars, result.Skipped);
     }
 
     /// <summary>Auta danej wypożyczalni, tylko jeśli są już w cache (bez wołania API).</summary>

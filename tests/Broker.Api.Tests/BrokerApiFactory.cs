@@ -55,6 +55,7 @@ public sealed class BrokerApiFactory(Func<HttpMessageHandler> carRentalHandler) 
                 ["AzureAd:ClientId"] = "",
                 ["Database:ApplyMigrationsOnStartup"] = "false",
                 ["Quotes:CleanupEnabled"] = "false",
+                ["Catalog:WarmupEnabled"] = "false",
                 ["Swagger:Enabled"] = "false"
             });
         });
@@ -149,6 +150,17 @@ public sealed class RecordingBrokerEmailSender : IBrokerEmailSender
                 return _sent.ToList();
             }
         }
+    }
+
+    /// <summary>Mail idzie przez kolejkę w tle, więc test czeka na niego chwilę.</summary>
+    public async Task<BrokerEmailMessage> WaitForSingleAsync()
+    {
+        for (var i = 0; i < 100 && Sent.Count == 0; i++)
+        {
+            await Task.Delay(50);
+        }
+
+        return Assert.Single(Sent);
     }
 
     public Task SendAsync(BrokerEmailMessage message, CancellationToken cancellationToken)

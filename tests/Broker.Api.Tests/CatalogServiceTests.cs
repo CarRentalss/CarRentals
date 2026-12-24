@@ -51,6 +51,23 @@ public sealed class CatalogServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RefreshAsync_ReplacesCachedCatalog()
+    {
+        var provider = new FakeProvider("our", "Car Rentals");
+        provider.Cars.Add(FakeProvider.Car(1, "Toyota", "Corolla", 2022));
+        var service = CreateService(provider);
+        await service.SearchAsync(new CarSearchQuery(), CancellationToken.None);
+
+        provider.Cars.Add(FakeProvider.Car(2, "Toyota", "Yaris", 2023));
+        var beforeRefresh = await service.SearchAsync(new CarSearchQuery(), CancellationToken.None);
+        await service.RefreshAsync(CancellationToken.None);
+        var afterRefresh = await service.SearchAsync(new CarSearchQuery(), CancellationToken.None);
+
+        Assert.Equal(1, beforeRefresh.TotalCount);
+        Assert.Equal(2, afterRefresh.TotalCount);
+    }
+
+    [Fact]
     public async Task SearchAsync_LastPage_ReturnsRemainingCars()
     {
         var service = CreateService(OurProviderWith12Cars());
