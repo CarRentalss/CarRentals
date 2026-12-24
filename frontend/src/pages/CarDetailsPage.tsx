@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { createQuote, getCar, getProfile, getSavedQuote } from '../api/broker'
+import { createQuote, getCar, getProfile, getSavedQuote, peekCar } from '../api/broker'
 import { ApiError, errorMessage, isAbortError } from '../api/client'
 import type { CarDetails, ProfileResponse, ProviderOffer, QuoteRequest, QuoteResult } from '../api/types'
 import { useApi } from '../api/useApi'
@@ -22,8 +22,8 @@ export function CarDetailsPage() {
   const [searchParams] = useSearchParams()
   const savedIds = searchParams.get('wyniki')
 
-  const carFetcher = useCallback((signal: AbortSignal) => getCar(provider, carId, signal), [provider, carId])
-  const car = useApi(carFetcher)
+  const carFetcher = useCallback(() => getCar(provider, carId), [provider, carId])
+  const car = useApi(carFetcher, () => peekCar(provider, carId))
 
   const profileFetcher = useCallback((signal: AbortSignal) => getProfile(signal), [])
   const profile = useApi(me.isAuthenticated ? profileFetcher : null)
@@ -68,7 +68,7 @@ function CarInfo({ car }: { car: CarDetails }) {
         {car.make} {car.model}
       </h1>
       <figure className="car-head__figure">
-        <CarImage src={car.imageUrl} alt={`${car.make} ${car.model} ${car.year}`} width={640} height={360} />
+        <CarImage src={car.imageUrl} alt={`${car.make} ${car.model} ${car.year}`} width={640} height={360} priority />
         {car.imageUrl && car.imageCredit && <figcaption className="muted small">Zdjęcie: {car.imageCredit}</figcaption>}
       </figure>
       <dl className="spec">

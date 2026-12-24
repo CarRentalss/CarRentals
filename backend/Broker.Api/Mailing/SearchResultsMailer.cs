@@ -11,7 +11,7 @@ namespace Broker.Api.Mailing;
 /// Link działa 10 minut, tak jak wyniki wyceny.
 /// </summary>
 public sealed class SearchResultsMailer(
-    IBrokerEmailSender sender,
+    BrokerEmailQueue queue,
     IOptions<BrokerEmailOptions> options,
     ILogger<SearchResultsMailer> logger)
 {
@@ -21,15 +21,14 @@ public sealed class SearchResultsMailer(
     /// <summary>Ile minut działa link do wyników.</summary>
     public const int LinkMinutes = 10;
 
-    /// <summary>Wysyła mail. Błąd wysyłki trafia tylko do logu, bo wycena i tak jest już na ekranie.</summary>
-    public async Task SendAsync(
+    /// <summary>Dokłada mail do kolejki. Wysyłka idzie w tle, więc użytkownik na nią nie czeka.</summary>
+    public void Enqueue(
         string to,
         string? firstName,
         string providerCode,
         string carId,
         IReadOnlyList<ProviderOffer> offers,
-        string? requestBaseUrl,
-        CancellationToken cancellationToken)
+        string? requestBaseUrl)
     {
         ArgumentNullException.ThrowIfNull(offers);
 
@@ -46,14 +45,10 @@ public sealed class SearchResultsMailer(
             return;
         }
 
-        try
+        var link = BuildLink(baseUrl, providerCode, carId, offers.Select(o => o.QuoteId));
+        if (!queue.TryEnqueue(Build(to.Trim(), firstName, offers, link)))
         {
-            var link = BuildLink(baseUrl, providerCode, carId, offers.Select(o => o.QuoteId));
-            await sender.SendAsync(Build(to.Trim(), firstName, offers, link), cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogError(ex, "Nie udało się wysłać maila z linkiem do wyników wyszukiwania.");
+            logger.LogWarning("Kolejka maili jest pełna, pomijam mail z linkiem do wyników wyszukiwania.");
         }
     }
 

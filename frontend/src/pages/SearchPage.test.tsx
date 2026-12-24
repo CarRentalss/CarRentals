@@ -75,13 +75,26 @@ describe('SearchPage', () => {
     expect(screen.queryByRole('navigation', { name: 'Stronicowanie' })).not.toBeInTheDocument()
   })
 
-  it('pokazuje zdjęcie auta z alt i lazy, a bez zdjęcia zaślepkę', async () => {
+  it('pobiera następną stronę na zapas i pokazuje ją bez czekania', async () => {
+    const fetchMock = carsApi()
+    renderWithRouter(<SearchPage />, { path: '/cars', route: '/cars' })
+    const pageCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]).includes('page=2')).length
+
+    expect(await screen.findByText('Strona 1 z 2')).toBeInTheDocument()
+    await waitFor(() => expect(pageCalls()).toBe(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Następna' }))
+
+    expect(await screen.findByText('Strona 2 z 2')).toBeInTheDocument()
+    expect(pageCalls()).toBe(1)
+  })
+
+  it('pokazuje zdjęcie auta z alt i priorytetem na górze listy, a bez zdjęcia zaślepkę', async () => {
     carsApi()
     renderWithRouter(<SearchPage />, { path: '/cars', route: '/cars?make=Toyota' })
 
     const image = await screen.findByRole('img', { name: 'Toyota Corolla 2020' })
     expect(image).toHaveAttribute('src', 'https://stcarrentalsjkm.blob.core.windows.net/cars/toyota-corolla-2022.jpg')
-    expect(image).toHaveAttribute('loading', 'lazy')
+    expect(image).toHaveAttribute('loading', 'eager')
     expect(image).toHaveAttribute('width', '240')
     expect(image).toHaveAttribute('height', '135')
     expect(screen.getAllByRole('img', { name: /\(brak zdjęcia\)$/ })).toHaveLength(4)

@@ -36,7 +36,7 @@ Diagram komponentów z podziałem na KM2 i KM3: [docs/architecture.md](docs/arch
 
 Stan na KM3 (10.12.2026): maile, Blob, Service Bus z Workerem, audyt z App Insights, czyszczenie starych ofert, panel pracownika z potwierdzeniem zwrotu i "Moje wypożyczenia" są w kodzie i wdrożone. Otwarte: integracja z API prowadzącego i drugiej grupy (gotowa konfiguracją, czeka na dane), Test Plan w ADO (licencja), faktura PDF przeniesiona na KM4. Wersja pipeline na KM3 to 1.3.N.
 
-Stan na KM4 (17.12.2026): doszły testy E2E w Playwright dla trzech funkcji (przy PR na mocku Brokera, po wdrożeniu na prawdziwym dev) i mail o przyjęciu zgłoszenia zwrotu, więc klient dostaje wiadomość na każdym kroku wynajmu. Wypożyczalnia może dostawać kopie tych maili na swoją skrzynkę (`Email__StaffAddress`). Po potwierdzeniu zwrotu klient dostaje fakturę PDF w załączniku maila, a mail o potwierdzeniu wynajmu ma link do strony wynajmów (decyzje w [docs/decisions-risks-km4.md](docs/decisions-risks-km4.md)). Integracja z obcymi API dalej czeka na dane. Pytania: [docs/unknowns-questions-km4.md](docs/unknowns-questions-km4.md). Wersja pipeline to teraz 1.4.N.
+Stan na KM4 (17.12.2026): doszły testy E2E w Playwright dla trzech funkcji (przy PR na mocku Brokera, po wdrożeniu na prawdziwym dev) i mail o przyjęciu zgłoszenia zwrotu, więc klient dostaje wiadomość na każdym kroku wynajmu. Wypożyczalnia może dostawać kopie tych maili na swoją skrzynkę (`Email__StaffAddress`). Po potwierdzeniu zwrotu klient dostaje fakturę PDF w załączniku maila, a mail o potwierdzeniu wynajmu ma link do strony wynajmów (decyzje w [docs/decisions-risks-km4.md](docs/decisions-risks-km4.md)). API prowadzącego jest podpięte ([docs/api-prowadzacego.md](docs/api-prowadzacego.md)), na API drugiej grupy czekamy, a nasze API dla nich jest opisane w [docs/partner-api/README.md](docs/partner-api/README.md). Pytania: [docs/unknowns-questions-km4.md](docs/unknowns-questions-km4.md). Wersja pipeline to teraz 1.4.N.
 
 ## Struktura repo
 
@@ -220,7 +220,7 @@ curl -H "$KEY" -H "Content-Type: application/json" -X POST "$API/api/v1/rentals/
   -d '{"email":"jan@example.com"}'
 ```
 
-Lokalnie klucz drugiej grupy to `dev-other-group-key-change-me` (tylko Development). Więcej (pola odpowiedzi, błędy) i opis, jak my podpinamy wasze API: [docs/podpiecie-zewnetrznego-api.md](docs/podpiecie-zewnetrznego-api.md).
+Lokalnie klucz drugiej grupy to `dev-other-group-key-change-me` (tylko Development). Instrukcja dla nich z generowaniem klienta: [docs/partner-api/README.md](docs/partner-api/README.md). Więcej (pola odpowiedzi, błędy) i opis, jak my podpinamy wasze API: [docs/podpiecie-zewnetrznego-api.md](docs/podpiecie-zewnetrznego-api.md).
 
 ## Założenia biznesowe
 

@@ -9,6 +9,9 @@ public sealed class CatalogOptions
 
     [Range(1, 30)]
     public int CacheMinutes { get; set; } = 10;
+
+    /// <summary>Czy proces w tle ma odświeżać katalog, zanim wygaśnie. Wtedy użytkownik nie czeka na wypożyczalnie.</summary>
+    public bool WarmupEnabled { get; set; } = true;
 }
 
 /// <summary>Sprzątanie starych wycen w tle (część punktu "clear data").</summary>

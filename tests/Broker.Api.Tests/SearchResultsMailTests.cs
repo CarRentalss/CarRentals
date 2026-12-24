@@ -30,7 +30,7 @@ public sealed class SearchResultsMailTests : IAsyncLifetime
 
         var offer = await CreateQuoteAsync(client);
 
-        var mail = Assert.Single(_factory.Emails.Sent);
+        var mail = await _factory.Emails.WaitForSingleAsync();
         Assert.Contains("@", mail.To, StringComparison.Ordinal);
         Assert.Contains("wyniki wyszukiwania", mail.Subject, StringComparison.Ordinal);
         var link = $"https://localhost/cars/our/1?{SearchResultsMailer.LinkParameter}={offer.QuoteId}";

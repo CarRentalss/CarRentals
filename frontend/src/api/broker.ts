@@ -1,3 +1,4 @@
+import { cached, peek, peekAll } from './cache'
 import { api } from './client'
 import type {
   CarDetails,
@@ -31,17 +32,48 @@ function query(params: Record<string, string | number | undefined | null>): stri
   return text ? `?${text}` : ''
 }
 
-// Katalog
-export function getCars(params: CarSearchParams, signal?: AbortSignal) {
-  return api.get<PagedResult<CarListItem>>(`${BASE}/cars${query({ ...params })}`, signal)
+// Katalog (przez pamięć podręczną z cache.ts, funkcje peek* zwracają to, co już mamy, bez żądania)
+const MAKES_URL = `${BASE}/cars/makes`
+const carsUrl = (params: CarSearchParams) => `${BASE}/cars${query({ ...params })}`
+const carUrl = (provider: string, carId: string) =>
+  `${BASE}/cars/${encodeURIComponent(provider)}/${encodeURIComponent(carId)}`
+
+export function getCars(params: CarSearchParams) {
+  const url = carsUrl(params)
+  // Listy bez którejś wypożyczalni nie pamiętamy, żeby następne wejście spróbowało jeszcze raz
+  return cached(url, () => api.get<PagedResult<CarListItem>>(url), (page) => !page.skippedProviders?.length)
 }
 
-export function getMakes(signal?: AbortSignal) {
-  return api.get<MakeModels[]>(`${BASE}/cars/makes`, signal)
+export function peekCars(params: CarSearchParams) {
+  return peek<PagedResult<CarListItem>>(carsUrl(params))
 }
 
-export function getCar(provider: string, carId: string, signal?: AbortSignal) {
-  return api.get<CarDetails>(`${BASE}/cars/${encodeURIComponent(provider)}/${encodeURIComponent(carId)}`, signal)
+export function getMakes() {
+  return cached(MAKES_URL, () => api.get<MakeModels[]>(MAKES_URL), (makes) => makes.length > 0)
+}
+
+export function peekMakes() {
+  return peek<MakeModels[]>(MAKES_URL)
+}
+
+export function getCar(provider: string, carId: string) {
+  const url = carUrl(provider, carId)
+  return cached(url, () => api.get<CarDetails>(url))
+}
+
+/** Szczegóły z pamięci, a jak ich nie ma, to te same pola z listy, z której ktoś kliknął auto. */
+export function peekCar(provider: string, carId: string): CarDetails | undefined {
+  return (
+    peek<CarDetails>(carUrl(provider, carId)) ??
+    peekAll<PagedResult<CarListItem>>(`${BASE}/cars?`)
+      .flatMap((page) => page.items)
+      .find((car) => car.provider === provider && car.carId === carId)
+  )
+}
+
+/** Pobieranie na zapas. Błąd pomijamy, bo właściwe wejście i tak zapyta jeszcze raz. */
+export function prefetch(load: () => Promise<unknown>) {
+  load().catch(() => undefined)
 }
 
 // Wycena

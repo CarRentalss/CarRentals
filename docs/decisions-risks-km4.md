@@ -46,6 +46,16 @@ Opis projektu mówi, że gdy adres email jest dostępny, użytkownik dostaje lin
 - Odczyt zapisanych ofert nie wymaga logowania. Identyfikatory są losowe (GUID), a w odpowiedzi są tylko ceny, bez danych osobowych. Wynająć z takiej oferty może dalej tylko zalogowany użytkownik.
 - Broker używa tego samego zasobu Azure Communication Services co wypożyczalnia. Bez ustawień mail trafia tylko do logu. Błąd wysyłki nie psuje wyceny.
 
+## Decyzja 7: szybsza strona
+
+Strona ładowała się wolno z trzech powodów: plik JS szedł bez kompresji i bez cache (304 KB przy każdym wejściu), co 10 minut ktoś czekał na katalog od wszystkich wypożyczalni, a front pobierał te same dane przy każdym przejściu.
+
+- Broker kompresuje pliki strony (Brotli), JS ma teraz 94 KB. Pliki z `/assets` przeglądarka trzyma rok, bo nowa wersja ma nową nazwę. Odpowiedzi API zostają bez kompresji ze względu na atak BREACH.
+- `CatalogWarmupWorker` odświeża katalog w tle, zanim wygaśnie. Limit 30 minut z wymagań dalej jest zachowany.
+- Front pamięta katalog przez minutę, następną stronę wyników pobiera na zapas, a stronę auta pokazuje od razu z danych z listy. Dostępność w terminie i tak sprawdza wycena.
+- Mail z linkiem do wyników idzie przez kolejkę w pamięci, więc wycena na niego nie czeka. Po restarcie mail z kolejki przepada, ale link i tak działa tylko 10 minut.
+- `scripts/azure/speed-up.sh` włącza Always On i HTTP/2 i zmniejsza zdjęcia aut.
+
 ## Najważniejsze ryzyka
 
 | Ryzyko | Mitygacja |
