@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
@@ -13,6 +14,7 @@ using Broker.Api.Providers.OurCarRental;
 using Broker.Api.Services;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
@@ -36,6 +38,17 @@ builder.Services
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddMemoryCache();
+
+// ---------- Kompresja plików strony ----------
+// Tylko pliki Reacta. Odpowiedzi API zostają bez kompresji: są małe, a kompresja danych użytkownika po HTTPS
+// ułatwia atak BREACH.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = ["text/html", "text/css", "text/javascript", "application/javascript", "image/svg+xml"];
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
+builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
 
 // ---------- Application Insights (OpenTelemetry) ----------
 // Tylko gdy jest connection string (App Setting w Azure). Lokalnie i w testach nic nie wysyłamy.
@@ -101,9 +114,12 @@ else
     builder.Services.AddSingleton<IBrokerEmailSender, LoggingBrokerEmailSender>();
 }
 
+builder.Services.AddSingleton<BrokerEmailQueue>();
+builder.Services.AddHostedService<BrokerEmailWorker>();
 builder.Services.AddScoped<SearchResultsMailer>();
 builder.Services.AddScoped<RentalService>();
 builder.Services.AddHostedService<QuoteCleanupWorker>();
+builder.Services.AddHostedService<CatalogWarmupWorker>();
 
 // ---------- Logowanie i autoryzacja ----------
 var authMode = builder.AddBrokerAuthentication();
@@ -165,8 +181,10 @@ if (swaggerEnabled)
 }
 
 // React (zbudowany frontend/dist skopiowany do wwwroot) z tej samej domeny co /api
+var staticFiles = new StaticFileOptions { OnPrepareResponse = StaticFileCaching.SetCacheControl };
+app.UseResponseCompression();
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(staticFiles);
 
 app.UseRouting();
 app.UseMiddleware<AuditMiddleware>();
@@ -189,7 +207,7 @@ app.MapFallback("/api/{**path}", context =>
         Results.Problem(title: "Nie ma takiego endpointu.", statusCode: StatusCodes.Status404NotFound).ExecuteAsync(context))
     .AllowAnonymous();
 // Pozostałe trasy (np. /cars/our/1 po odświeżeniu strony) obsługuje router Reacta
-app.MapFallbackToFile("index.html").AllowAnonymous();
+app.MapFallbackToFile("index.html", staticFiles).AllowAnonymous();
 
 app.Run();
 

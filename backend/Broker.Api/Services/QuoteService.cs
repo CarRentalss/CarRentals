@@ -167,7 +167,7 @@ public sealed class QuoteService(
             var email = string.IsNullOrWhiteSpace(profile?.Email) ? currentUser.Email : profile.Email;
             if (profile is not null && !string.IsNullOrWhiteSpace(email))
             {
-                await mailer.SendAsync(email, profile.FirstName, providerCode, carId, sorted, baseUrl, cancellationToken);
+                mailer.Enqueue(email, profile.FirstName, providerCode, carId, sorted, baseUrl);
             }
         }
 
