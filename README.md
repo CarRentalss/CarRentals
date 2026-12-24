@@ -84,7 +84,9 @@ Szybkie sprawdzenie całości (Windows, drugi terminal, po starcie kontenerów):
 powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
 ```
 
-Skrypt czeka na `/health` obu API, potem sprawdza katalog, ofertę, wynajem z potwierdzeniem w tle, Brokera z Reactem, wycenę, wynajem przez Brokera jako zwykły użytkownik (dev-login bez roli, czekanie na Confirmed), dev-login pracownika, profil i to, że pracownik widzi ten wynajem w panelu. Na końcu wypisuje liczbę OK i BLAD.
+Stronę na Azure sprawdza osobny skrypt `scripts/test-wszystkiego.ps1`: katalog, wycenę, dostęp bez sesji, nagłówki, Swagger i czasy odpowiedzi. Nie zakłada wynajmów. Wycena zapisuje tylko zwykłą ofertę, która po 10 minutach wygasa.
+
+`smoke-test.ps1` czeka na `/health` obu API, potem sprawdza katalog, ofertę, wynajem z potwierdzeniem w tle, Brokera z Reactem, wycenę, wynajem przez Brokera jako zwykły użytkownik (dev-login bez roli, czekanie na Confirmed), dev-login pracownika, profil i to, że pracownik widzi ten wynajem w panelu. Na końcu wypisuje liczbę OK i BLAD.
 
 Logowanie lokalnie działa bez Entra ID (dev-login): przycisk Zaloguj w aplikacji albo np. http://localhost:5100/api/v1/auth/dev-login?name=anna&role=Employee&returnUrl=/employee/rentals (pracownik). Działa tylko w Development.
 
@@ -257,6 +259,8 @@ Broker ma adapter do API prowadzącego (OAuth2, wycena po liczbie dni, akceptacj
 
 ## Testy
 
+Każda funkcja z opisem, jak ją sprawdzić ręcznie i który test ją pokrywa: [docs/testowanie.md](docs/testowanie.md).
+
 Test obciążeniowy (50 połączeń naraz, `scripts/load-test.ps1`) i jego wynik są w [docs/load-test-km4.md](docs/load-test-km4.md). Scenariusz pokazu na KM4: [docs/demo-km4.md](docs/demo-km4.md).
 
 ```bash
@@ -281,8 +285,8 @@ cd ../tests/e2e && npm ci && npx playwright install chromium && npm test
 - `tests/CarRental.Api.IntegrationTests`: baza na SQL Server 2022 w Testcontainers (migracje i seed, unikalny OfferId, status zapisany jako tekst, Restrict na kluczach obcych, transakcja przy wynajmie).
 - `tests/Broker.Api.Tests`: agregator (limit 15 s, pominięcie wolnej wypożyczalni), dostawca z konfiguracji (mapowanie, klucz, OAuth2, timeout, 401/500) i jego rejestracja, profil, testy integracyjne Broker z prawdziwym Car Rental API uruchomionym w pamięci.
 - Frontend: Vitest + Testing Library.
-- `tests/e2e`: Playwright (Chromium), 15 testów dla trzech funkcji: wyszukiwanie aut, szczegóły auta z wyceną, dostęp i prywatność. Domyślnie na zbudowanym React i mocku Brokera, z `E2E_BASE_URL` na prawdziwej aplikacji. Opis: [tests/e2e/README.md](tests/e2e/README.md).
-- Postman: proces wynajmu na lokalnym Car Rental API i wywołania Brokera z testami w zakładce Tests: [docs/postman](docs/postman). Import kolekcji i environmentu `local`, potem Runner.
+- `tests/e2e`: Playwright (Chromium), 60 testów. Bez logowania: wyszukiwanie, wycena, dostęp i prywatność, wygląd na telefonie. Po zalogowaniu: wynajem, Moje wypożyczenia, profil, link z maila, panel pracownika i cały proces na dwóch kontach. Domyślnie na zbudowanym React i mocku Brokera, z `E2E_BASE_URL` na prawdziwej aplikacji (wtedy testy po zalogowaniu są pomijane). Opis: [tests/e2e/README.md](tests/e2e/README.md).
+- Postman: proces wynajmu na lokalnym Car Rental API i przez Brokera (klient, potem pracownik), z testami w zakładce Tests: [docs/postman](docs/postman). Import kolekcji i environmentu `local`, potem Runner.
 - Test case'y do ADO Test Plans: [docs/ado/test-cases.md](docs/ado/test-cases.md).
 
 ## Azure

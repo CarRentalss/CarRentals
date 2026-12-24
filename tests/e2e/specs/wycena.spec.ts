@@ -62,8 +62,10 @@ test.describe('Szczegóły auta i wycena', () => {
   test('niezalogowany po kliknięciu Wynajmij trafia do logowania', async ({ page }) => {
     await page.goto('/cars/our/1')
     await askForPrice(page)
-    await expect(page.locator('.offer').first()).toBeVisible()
-    await expect(page.getByText('Wynajem wymaga logowania.')).toBeVisible()
+    // Napis jest przy każdej ofercie, a ofert może być kilka
+    const offer = page.locator('.offer').first()
+    await expect(offer).toBeVisible()
+    await expect(offer.getByText('Wynajem wymaga logowania.')).toBeVisible()
 
     await page.getByRole('button', { name: /Wynajmij/ }).first().click()
 

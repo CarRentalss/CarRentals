@@ -33,6 +33,21 @@ test.describe('Wyszukiwanie aut', () => {
     for (const title of titles) expect(title).toContain('Toyota')
   })
 
+  test('wybór marki i modelu na stronie głównej pokazuje tylko ten model', async ({ page }) => {
+    await page.goto('/')
+    const model = page.getByLabel('Model')
+    await expect(model).toBeDisabled()
+
+    await page.getByLabel('Marka').selectOption('Toyota')
+    await model.selectOption('Yaris')
+    await page.getByRole('button', { name: 'Szukaj' }).click()
+
+    await expect(page).toHaveURL(/\/cars\?make=Toyota&model=Yaris/)
+    const titles = page.locator('.car-card__title')
+    await expect(titles.first()).toBeVisible()
+    for (const title of await titles.allTextContents()) expect(title).toBe('Toyota Yaris')
+  })
+
   test('powyżej 5 wyników działa stronicowanie', async ({ page }) => {
     await page.goto('/cars')
 
