@@ -168,6 +168,8 @@ Własny adapter piszemy tylko wtedy, gdy konfiguracja nie wystarczy, np. API zwr
 
 ## Dla drugiej grupy: jak podpiąć się do naszego API
 
+Całą instrukcję dla drugiej grupy, razem z generowaniem klienta C# i TypeScript, mamy w [docs/partner-api/README.md](partner-api/README.md). Klucz wydaje `scripts/azure/issue-partner-key.sh`.
+
 Adres na Azure: `https://app-carrentals-api.azurewebsites.net` (Swagger: `/swagger`, health: `/health`).
 
 Uwierzytelnienie: nagłówek `x-api-key` z kluczem, który dostajecie od nas prywatnie. Bez klucza albo ze złym kluczem jest 401. Każdy broker widzi tylko swoje oferty i wynajmy, cudzy wynajem zwraca 404.

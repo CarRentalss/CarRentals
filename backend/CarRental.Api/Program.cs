@@ -10,6 +10,7 @@ using CarRental.Api.Email;
 using CarRental.Api.Images;
 using CarRental.Api.Messaging;
 using CarRental.Api.Middleware;
+using CarRental.Api.OpenApi;
 using CarRental.Api.Options;
 using CarRental.Api.Pricing;
 using CarRental.Api.Services;
@@ -193,7 +194,6 @@ builder.Services.AddAuthorizationBuilder()
 // ---------- Swagger ----------
 // Domyślnie tylko w Development. W Azure włączamy App Setting Swagger__Enabled=true (np. na demo).
 // Swagger nie otwiera API: każde wywołanie i tak wymaga klucza.
-var swaggerEnabled = builder.Configuration.GetValue("Swagger:Enabled", builder.Environment.IsDevelopment());
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -203,6 +203,22 @@ builder.Services.AddSwaggerGen(options =>
         Version = "v1",
         Description = "API naszej wypożyczalni (Car Rentals). Brokerzy łączą się kluczem w nagłówku x-api-key, endpointy /api/v1/employee wymagają roli Employee. Trasy: /api/v1/..., /health bez prefiksu."
     });
+
+    // Osobny opis dla innych grup: tylko operacje brokera, bez panelu pracownika. Z niego generuje się klienta.
+    options.SwaggerDoc(PartnerApiDocument.Name, new OpenApiInfo
+    {
+        Title = "Car Rental API dla brokerów",
+        Version = "v1",
+        Description = "Operacje dla brokerów innych grup: katalog aut, oferta, wynajem, status i zwrot. Klucz w nagłówku x-api-key dostajecie od nas."
+    });
+    options.DocInclusionPredicate(PartnerApiDocument.Includes);
+
+    // Nazwy operacji trafiają do wygenerowanego klienta jako nazwy metod (GetCars, CreateOffer, ...)
+    options.CustomOperationIds(PartnerApiDocument.OperationId);
+    options.SupportNonNullableReferenceTypes();
+    options.NonNullableReferenceTypesAsRequired();
+    // Kwoty jako decimal, żeby wygenerowany klient C# nie liczył pieniędzy na double
+    options.MapType<decimal>(() => new OpenApiSchema { Type = "number", Format = "decimal" });
 
     AddHeaderScheme(options, "ApiKey", AuthConstants.ApiKeyHeader, "Klucz brokera");
     if (isLocal && employeeScheme == AuthConstants.DevEmployeeScheme)
@@ -244,10 +260,18 @@ if (!isLocal)
     app.UseHsts();
 }
 
-if (swaggerEnabled)
+if (app.Configuration.GetValue("Swagger:Enabled", app.Environment.IsDevelopment()))
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(o => o.DocumentTitle = "Car Rental API");
+    // Adres serwera w opisie, żeby wygenerowany klient wiedział, dokąd wysyłać zapytania.
+    // Na Azure TLS kończy się przed aplikacją i Scheme to http, a klucz ma iść tylko po https.
+    app.UseSwagger(o => o.PreSerializeFilters.Add((document, request) =>
+        document.Servers = [new OpenApiServer { Url = $"{(isLocal ? request.Scheme : "https")}://{request.Host}" }]));
+    app.UseSwaggerUI(o =>
+    {
+        o.DocumentTitle = "Car Rental API";
+        o.SwaggerEndpoint("/swagger/v1/swagger.json", "Całe API");
+        o.SwaggerEndpoint($"/swagger/{PartnerApiDocument.Name}/swagger.json", "Dla brokerów innych grup");
+    });
 }
 
 app.UseMiddleware<AuditMiddleware>();
