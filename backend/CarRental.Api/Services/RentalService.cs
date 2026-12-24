@@ -152,7 +152,8 @@ public sealed class RentalService(
         rental.RequestReturn(clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(cancellationToken);
 
-        await SendReturnRequestedEmailAsync(rental, cancellationToken);
+        // Zwrot jest zapisany, więc mail ma wyjść także wtedy, gdy broker się rozłączy
+        await SendReturnRequestedEmailAsync(rental, CancellationToken.None);
 
         return new RentalStatusChangedResponse(rental.Id, rental.Status);
     }

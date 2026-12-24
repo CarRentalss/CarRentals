@@ -499,6 +499,7 @@ Rola `Employee`. `200` z plikiem (`Content-Type` jak w Car Rental API, `Content-
 | `Providers__Our__BaseUrl` | `https://app-carrentals-api.azurewebsites.net` | nasze Car Rental API |
 | `Providers__Our__ApiKey` | (sekret) | klucz `OurBroker` z Car Rental API |
 | `Providers__Our__TimeoutSeconds` | `15` | limit pojedynczego wywołania HttpClient |
+| `Providers__Our__ActionTimeoutSeconds` | `45` | dłuższy limit dla wynajmu, zwrotu i panelu pracownika, bo pierwsze żądanie po starcie bywa wolne |
 | `Providers__Our__Scope` | `api://<clientId>/access_as_user` | scope do tokena pracownika; puste = liczone z `AzureAd__ClientId` |
 | `Providers__Our__Enabled` | `true` | puste = włączona |
 | `Providers__Lecturer__Enabled`, `Providers__OtherGroup__Enabled` | `true` | KM3, domyślnie wyłączone; jedyne miejsce, gdzie włączamy wypożyczalnię |

@@ -124,6 +124,12 @@ else
     startupNotes.Add("Wnioski o wynajem: proces w tle w API (brak ServiceBus:ConnectionString).");
 }
 
+// Na Azure po starcie: zapytania panelu pracownika i połączenia, żeby pierwsze wejście nie było wolne
+if (!isLocal)
+{
+    builder.Services.AddHostedService<StartupWarmupWorker>();
+}
+
 // Maile: Azure Communication Services albo log
 builder.Services.AddEmailSender(builder.Configuration);
 startupNotes.Add(builder.Configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>()?.IsConfigured == true

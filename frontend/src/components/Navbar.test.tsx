@@ -6,10 +6,10 @@ import { AuthProvider } from '../auth/AuthContext'
 import { anonymousMe, jsonResponse, mockFetch } from '../test/utils'
 import { Navbar } from './Navbar'
 
-function renderNavbar(me: MeResponse) {
+function renderNavbar(me: MeResponse, path = '/') {
   mockFetch((url) => (url.pathname === '/api/v1/auth/me' ? jsonResponse(me) : jsonResponse({}, 404)))
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
         <Navbar />
       </AuthProvider>
@@ -33,6 +33,13 @@ describe('Navbar i AuthContext', () => {
 
     expect(await screen.findByRole('link', { name: 'Panel pracownika' })).toHaveAttribute('href', '/employee/rentals')
     expect(screen.getByRole('button', { name: 'Wyloguj' })).toBeInTheDocument()
+  })
+
+  it('zaznacza Panel pracownika także na liście ofert', async () => {
+    renderNavbar({ ...customer, name: 'Anna Nowak', roles: ['Employee'], isEmployee: true }, '/employee/offers')
+
+    expect(await screen.findByRole('link', { name: 'Panel pracownika' })).toHaveClass('nav__link--active')
+    expect(screen.getByRole('link', { name: 'Moje wypożyczenia' })).not.toHaveClass('nav__link--active')
   })
 
   it('nie pokazuje Panelu pracownika zwykłemu klientowi', async () => {

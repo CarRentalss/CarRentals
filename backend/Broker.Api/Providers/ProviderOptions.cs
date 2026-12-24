@@ -35,6 +35,13 @@ public class ProviderEndpointOptions
     public int TimeoutSeconds { get; set; } = 15;
 
     /// <summary>
+    /// Limit dla wynajmu, zwrotu i panelu pracownika naszej wypożyczalni. Dłuższy niż przy szukaniu, bo pierwsze takie
+    /// żądanie po starcie aplikacji potrafi trwać kilkanaście sekund. Szukania pilnuje SearchTimeoutSeconds.
+    /// </summary>
+    [Range(1, 120)]
+    public int ActionTimeoutSeconds { get; set; } = 45;
+
+    /// <summary>
     /// Scope do tokena pracownika (panel pracownika), np. api://{clientId}/access_as_user.
     /// Puste = liczony z AzureAd:ClientId.
     /// </summary>
