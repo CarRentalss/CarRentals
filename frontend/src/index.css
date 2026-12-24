@@ -1079,7 +1079,7 @@ select:disabled {
   gap: 6px 16px;
   margin: 0;
   font-variant-numeric: tabular-nums lining-nums;
-  align-self: start;
+  align-self: stretch;
 }
 
 .offer__prices dt {
