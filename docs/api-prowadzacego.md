@@ -22,6 +22,8 @@ Statusy procesu wynajmu: `InProgress` i `WaitingForDecision` to u nas Pending, `
 - Rodzaju ceny nie wpisujemy w konfigurację. Swagger nie mówi, czy `price` jest za dobę, więc adapter ustala to sam przy pierwszej wycenie dłuższej niż dzień i pamięta do restartu.
 - Adresu API, Name i Secret nie ma w repo. Wszystko jest w App Settings Brokera na Azure (lokalnie w User Secrets).
 
+- 24.12.2026 API prowadzącego odpowiadało 500 na każdy wynajem, choć wycena działała. Swagger opisuje `startDate` tylko jako date-time, więc po 500 adapter próbuje jeszcze raz z datą bez strefy (`2027-01-10T00:00:00` zamiast `...Z`). To próba, przyczyny po ich stronie nie znamy.
+
 ## Włączenie na Azure
 
 W Azure Cloud Shell, po wdrożeniu wersji z adapterem:

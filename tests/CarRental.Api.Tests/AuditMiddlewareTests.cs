@@ -92,6 +92,49 @@ public class AuditMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_JsonResponse_LogsMaskedCopyAndSendsOriginalToClient()
+    {
+        var logger = new ListLogger<AuditMiddleware>();
+        const string json = "{\"rentalId\":\"abc\",\"customerName\":\"Jan Kowalski\",\"status\":\"Pending\"}";
+        var middleware = new AuditMiddleware(async context =>
+        {
+            context.Response.ContentType = "application/json; charset=utf-8";
+            await context.Response.WriteAsync(json);
+        }, logger);
+        var context = JsonRequest("{}");
+        using var sent = new MemoryStream();
+        context.Response.Body = sent;
+
+        await middleware.InvokeAsync(context);
+
+        Assert.Equal(json, Encoding.UTF8.GetString(sent.ToArray()));
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("\"status\":\"Pending\"", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Kowalski", message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("application/pdf", 10)]
+    [InlineData("application/json", AuditMiddleware.MaxLoggedBodyBytes + 1)]
+    public async Task InvokeAsync_FileOrBigResponse_LogsOnlySize(string contentType, int size)
+    {
+        var logger = new ListLogger<AuditMiddleware>();
+        var middleware = new AuditMiddleware(async context =>
+        {
+            context.Response.ContentType = contentType;
+            await context.Response.Body.WriteAsync(Encoding.UTF8.GetBytes(new string('x', size)));
+        }, logger);
+        var context = JsonRequest("{}");
+        using var sent = new MemoryStream();
+        context.Response.Body = sent;
+
+        await middleware.InvokeAsync(context);
+
+        Assert.Equal(size, sent.Length);
+        Assert.Contains($"response: ({size} B)", Assert.Single(logger.Messages), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FormatAllowedHeaders_NoAllowedHeaders_ReturnsDash()
     {
         var headers = new HeaderDictionary { ["x-api-key"] = "klucz", ["X-Custom"] = "cos" };
