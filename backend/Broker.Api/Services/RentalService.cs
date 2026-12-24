@@ -226,7 +226,7 @@ public sealed class RentalService(
             return ServiceError.Unavailable("Wypożyczalnia nie odpowiada. Spróbuj za chwilę.");
         }
 
-        rental.ApplyStatus(result.Status, null, clock.GetUtcNow().UtcDateTime);
+        rental.ApplyStatus(result.Status, null, clock.GetUtcNow().UtcDateTime, result.TotalPrice);
         await db.SaveChangesAsync(CancellationToken.None);
         return ToResponse(rental);
     }
@@ -269,7 +269,7 @@ public sealed class RentalService(
         var changed = false;
         foreach (var (rental, status) in results)
         {
-            if (status is not null && rental.ApplyStatus(status.Status, status.Reason, now))
+            if (status is not null && rental.ApplyStatus(status.Status, status.Reason, now, status.TotalPrice))
             {
                 changed = true;
             }

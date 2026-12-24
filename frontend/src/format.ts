@@ -1,4 +1,4 @@
-import type { OfferState, ProfileField, RentalStatus } from './api/types'
+import type { OfferState, ProfileField, RentalResponse, RentalStatus } from './api/types'
 
 // Formatowanie dat i kwot po polsku.
 
@@ -84,11 +84,18 @@ export const STATUS_LABELS: Record<RentalStatus, string> = {
   Completed: 'Zakończone',
 }
 
-/** Komunikat po zgłoszeniu zwrotu. Część wypożyczalni kończy wynajem od razu, bez odbioru przez pracownika. */
-export function returnMessage(carLabel: string, status: RentalStatus): string {
-  return status === 'Completed'
-    ? `Zwrot przyjęty: ${carLabel}. Wypożyczalnia od razu zakończyła wynajem.`
-    : `Zgłosiliśmy zwrot: ${carLabel}. Pracownik wypożyczalni potwierdzi odbiór auta.`
+/**
+ * Komunikat po zgłoszeniu zwrotu. Część wypożyczalni kończy wynajem od razu, bez odbioru przez pracownika.
+ * Gdy cena spadła, bo auto wraca wcześniej, mówimy dlaczego. Inaczej klient zobaczyłby nową kwotę bez wyjaśnienia.
+ */
+export function returnMessage(before: RentalResponse, after: RentalResponse): string {
+  const message =
+    after.status === 'Completed'
+      ? `Zwrot przyjęty: ${after.carLabel}. Wypożyczalnia od razu zakończyła wynajem.`
+      : `Zgłosiliśmy zwrot: ${after.carLabel}. Pracownik wypożyczalni potwierdzi odbiór auta.`
+  if (after.totalPrice >= before.totalPrice) return message
+  const [now, was] = [after, before].map((r) => formatMoney(r.totalPrice, r.currency))
+  return `${message} Płacisz tylko za faktyczne dni: ${now} zamiast ${was}.`
 }
 
 /** Statusy z punktu widzenia klienta (Moje wypożyczenia). */

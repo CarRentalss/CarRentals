@@ -105,7 +105,7 @@ public sealed class RentalService(
             return ServiceError.Conflict("Nie udało się zarezerwować auta, spróbuj ponownie z nową ofertą.");
         }
 
-        return new RentalStatusChangedResponse(rental.Id, rental.Status);
+        return new RentalStatusChangedResponse(rental.Id, rental.Status, rental.TotalPrice);
     }
 
     public async Task<ServiceResult<RentalStatusResponse>> GetStatusAsync(
@@ -124,9 +124,10 @@ public sealed class RentalService(
     public async Task<ServiceResult<RentalStatusChangedResponse>> RequestReturnAsync(
         Guid rentalId, string email, string brokerName, CancellationToken cancellationToken)
     {
-        // Auto jest potrzebne do maila o przyjęciu zgłoszenia
+        // Auto jest potrzebne do maila o przyjęciu zgłoszenia, a oferta (ceny dzienne) do rozliczenia
         var rental = await db.Rentals
             .Include(r => r.Car)
+            .Include(r => r.Offer)
             .FirstOrDefaultAsync(r => r.Id == rentalId && r.BrokerName == brokerName, cancellationToken);
 
         if (rental is null)
@@ -155,7 +156,7 @@ public sealed class RentalService(
         // Zwrot jest zapisany, więc mail ma wyjść także wtedy, gdy broker się rozłączy
         await SendReturnRequestedEmailAsync(rental, CancellationToken.None);
 
-        return new RentalStatusChangedResponse(rental.Id, rental.Status);
+        return new RentalStatusChangedResponse(rental.Id, rental.Status, rental.TotalPrice);
     }
 
     // Wymaganie: klient dostaje maila, że zwrot się zaczął. Zgłoszenie jest już zapisane,

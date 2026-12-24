@@ -132,7 +132,7 @@ public sealed class OurCarRentalClient(HttpClient http, IOptions<ProvidersOption
 
         var rental = await response.Content.ReadFromJsonAsync<OurRentalChangedDto>(Json, cancellationToken)
             ?? throw new InvalidOperationException("Pusta odpowiedź z Car Rental API.");
-        return new ProviderRental(rental.RentalId.ToString(), rental.Status);
+        return new ProviderRental(rental.RentalId.ToString(), rental.Status, TotalPrice: rental.TotalPrice);
     }
 
     public async Task<ProviderRental?> GetRentalAsync(string rentalId, CancellationToken cancellationToken)
@@ -151,7 +151,7 @@ public sealed class OurCarRentalClient(HttpClient http, IOptions<ProvidersOption
 
         await EnsureSuccessAsync(response, cancellationToken);
         var rental = await response.Content.ReadFromJsonAsync<OurRentalStatusDto>(Json, cancellationToken);
-        return rental is null ? null : new ProviderRental(rental.RentalId.ToString(), rental.Status, rental.Reason);
+        return rental is null ? null : new ProviderRental(rental.RentalId.ToString(), rental.Status, rental.Reason, rental.TotalPrice);
     }
 
     public async Task<ProviderRental> RequestReturnAsync(string rentalId, string email, CancellationToken cancellationToken)
@@ -178,7 +178,7 @@ public sealed class OurCarRentalClient(HttpClient http, IOptions<ProvidersOption
 
         var rental = await response.Content.ReadFromJsonAsync<OurRentalChangedDto>(Json, cancellationToken)
             ?? throw new InvalidOperationException("Pusta odpowiedź z Car Rental API.");
-        return new ProviderRental(rental.RentalId.ToString(), rental.Status);
+        return new ProviderRental(rental.RentalId.ToString(), rental.Status, TotalPrice: rental.TotalPrice);
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path)

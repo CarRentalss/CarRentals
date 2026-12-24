@@ -20,6 +20,9 @@ public sealed record InvoiceData(
     decimal TotalPrice,
     string Currency)
 {
+    /// <summary>Dzień zwrotu, gdy klient oddał auto przed końcem terminu. Wtedy faktura jest za faktyczne dni.</summary>
+    public DateOnly? ReturnedEarlyOn { get; init; }
+
     /// <summary>Stawka VAT na wynajem aut. Ceny w ofercie są brutto, więc netto liczymy wstecz.</summary>
     public const decimal VatRate = 0.23m;
 
@@ -45,11 +48,16 @@ public sealed record InvoiceData(
             $"{rental.Car.Make} {rental.Car.Model} ({rental.Car.Year})",
             rental.StartDate,
             rental.EndDate,
-            Math.Max(1, rental.EndDate.DayNumber - rental.StartDate.DayNumber),
+            rental.BilledDays,
             rental.Offer.DailyPrice,
             rental.Offer.DailyInsurancePrice,
             rental.TotalPrice,
-            rental.Offer.Currency);
+            rental.Offer.Currency)
+        {
+            ReturnedEarlyOn = rental.BilledDays < rental.PlannedDays && rental.ReturnRequestedAtUtc is { } returnedAt
+                ? DateOnly.FromDateTime(returnedAt)
+                : null,
+        };
     }
 }
 
@@ -114,6 +122,11 @@ public static class InvoicePdf
             new(50, 520, 9, false, $"Numer wynajmu: {invoice.RentalId}"),
             new(50, 506, 9, false, "Faktura wystawiona automatycznie po potwierdzeniu zwrotu auta przez pracownika."),
         };
+
+        if (invoice.ReturnedEarlyOn is { } returnedOn)
+        {
+            lines.Add(new(50, 604, 9, false, $"Zwrot przed terminem: {Date(returnedOn)}, płatne są faktyczne dni (co najmniej 1)"));
+        }
 
         return Build(lines);
     }

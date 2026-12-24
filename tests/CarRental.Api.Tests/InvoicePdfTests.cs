@@ -69,6 +69,53 @@ public class InvoicePdfTests
     }
 
     [Fact]
+    public void Create_ReturnedEarly_ChargesActualDaysAndSaysWhy()
+    {
+        var rental = CompletedRental();
+        rental.ReturnRequestedAtUtc = new DateTime(2026, 12, 15, 9, 0, 0, DateTimeKind.Utc);
+        rental.TotalPrice = 180m;
+
+        var invoice = InvoiceData.From(rental);
+        var text = Latin1(InvoicePdf.Create(invoice));
+
+        Assert.Equal(1, invoice.Days);
+        Assert.Equal(new DateOnly(2026, 12, 15), invoice.ReturnedEarlyOn);
+        Assert.Equal(invoice.TotalPrice, (invoice.DailyPrice + invoice.DailyInsurancePrice) * invoice.Days);
+        Assert.Contains("(180,00 PLN) Tj", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("540,00 PLN", text, StringComparison.Ordinal);
+        Assert.Contains("(Zwrot przed terminem: 15.12.2026", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Create_ReturnedOnTime_HasNoEarlyReturnLine()
+    {
+        var rental = CompletedRental();
+        rental.ReturnRequestedAtUtc = new DateTime(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc);
+
+        var invoice = InvoiceData.From(rental);
+
+        Assert.Null(invoice.ReturnedEarlyOn);
+        Assert.Equal(3, invoice.Days);
+        Assert.DoesNotContain("Zwrot przed terminem", Latin1(InvoicePdf.Create(invoice)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(180, true)]
+    [InlineData(540, false)]
+    public void ReturnMails_ExplainLowerPriceOnlyAfterEarlyReturn(int totalPrice, bool explained)
+    {
+        var rental = CompletedRental();
+        rental.TotalPrice = totalPrice;
+        var data = RentalEmailData.From(rental);
+
+        foreach (var mail in new[] { EmailTemplates.ReturnRequested(data), EmailTemplates.ReturnCompleted(data) })
+        {
+            Assert.Equal(explained, mail.PlainText.Contains("płacisz tylko za faktyczne dni", StringComparison.Ordinal));
+            Assert.Equal(explained, mail.PlainText.Contains("540,00", StringComparison.Ordinal) && mail.PlainText.Contains("180,00", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
     public void Create_EscapesParenthesesAndEncodesPolishLetters()
     {
         var text = Latin1(InvoicePdf.Create(InvoiceData.From(CompletedRental())));

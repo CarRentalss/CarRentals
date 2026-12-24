@@ -81,8 +81,11 @@ public sealed record ProviderQuote(
 /// <summary>Dane do wniosku o wynajem: numer oferty u wypożyczalni i dane kierowcy.</summary>
 public sealed record RentalOrder(string OfferId, string FirstName, string LastName, string Email);
 
-/// <summary>Wynajem u wypożyczalni: jej numer, status i powód odrzucenia (jak jest).</summary>
-public sealed record ProviderRental(string RentalId, RentalStatus Status, string? Reason = null);
+/// <summary>
+/// Wynajem u wypożyczalni: jej numer, status i powód odrzucenia (jak jest).
+/// TotalPrice podaje tylko wypożyczalnia, która sama rozlicza wcześniejszy zwrot. Null znaczy, że cena się nie zmienia.
+/// </summary>
+public sealed record ProviderRental(string RentalId, RentalStatus Status, string? Reason = null, decimal? TotalPrice = null);
 
 /// <summary>Wypożyczalnia odpowiedziała, ale odmówiła (np. 400, 404, 409). Komunikat pokazujemy użytkownikowi.</summary>
 public sealed class ProviderRejectedException : Exception

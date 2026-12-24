@@ -15,6 +15,8 @@ public class Rental
 
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
+
+    /// <summary>Cena z oferty, a po wcześniejszym zwrocie cena za faktyczne dni (cena z oferty zostaje w Offer.TotalPrice).</summary>
     public decimal TotalPrice { get; set; }
 
     public string FirstName { get; set; } = string.Empty;
@@ -43,6 +45,17 @@ public class Rental
     public string? InvoiceNumber { get; set; }
     public string? InvoiceKey { get; set; }
     public DateTime? InvoiceIssuedAtUtc { get; set; }
+
+    /// <summary>Dni z umowy. Dzień końcowy to dzień oddania auta, więc 10.11 - 13.11 to 3 dni.</summary>
+    public int PlannedDays => Math.Max(1, EndDate.DayNumber - StartDate.DayNumber);
+
+    /// <summary>
+    /// Dni do zapłaty. Po zgłoszeniu zwrotu liczymy faktyczne dni: co najmniej 1 i nie więcej niż w umowie.
+    /// Liczy się dzień zgłoszenia zwrotu przez klienta, a nie dzień, w którym pracownik obejrzał auto.
+    /// </summary>
+    public int BilledDays => ReturnRequestedAtUtc is { } returnedAt
+        ? Math.Clamp(DateOnly.FromDateTime(returnedAt).DayNumber - StartDate.DayNumber, 1, PlannedDays)
+        : PlannedDays;
 
     /// <summary>Czy wynajem blokuje auto (czeka, potwierdzony albo w trakcie zwrotu).</summary>
     public bool BlocksCar => Status is RentalStatus.Pending or RentalStatus.Confirmed or RentalStatus.ReturnRequested;
@@ -86,13 +99,14 @@ public class Rental
         UpdatedAtUtc = nowUtc;
     }
 
-    /// <summary>Klient zgłasza zwrot (przez brokera).</summary>
+    /// <summary>Klient zgłasza zwrot (przez brokera). Od razu liczymy cenę za faktyczne dni, więc Offer musi być wczytane.</summary>
     public void RequestReturn(DateTime nowUtc)
     {
         EnsureStatus(RentalStatus.Confirmed);
         Status = RentalStatus.ReturnRequested;
         ReturnRequestedAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
+        SettlePrice();
     }
 
     /// <summary>Pracownik potwierdza zwrot: notatka o stanie auta i załącznik (zdjęcie albo PDF).</summary>
@@ -107,6 +121,9 @@ public class Rental
         AttachmentKey = attachmentKey;
         AttachmentContentType = contentType;
         AttachmentFileName = fileName;
+
+        // Zwroty zgłoszone, zanim weszło rozliczanie faktycznych dni, mają jeszcze pełną cenę
+        SettlePrice();
     }
 
     /// <summary>Zapisuje numer faktury i klucz pliku PDF. Fakturę ma tylko zakończony wynajem.</summary>
@@ -117,6 +134,15 @@ public class Rental
         InvoiceKey = key;
         InvoiceIssuedAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
+    }
+
+    // Cena za faktyczne dni przy wcześniejszym zwrocie. Zwrot w terminie albo po nim nie zmienia ceny z oferty.
+    private void SettlePrice()
+    {
+        if (BilledDays < PlannedDays)
+        {
+            TotalPrice = (Offer.DailyPrice + Offer.DailyInsurancePrice) * BilledDays;
+        }
     }
 
     // Serwis sprawdza status wcześniej i zwraca 409, więc wyjątek oznacza błąd w kodzie, a nie w żądaniu

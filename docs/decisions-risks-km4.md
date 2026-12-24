@@ -78,6 +78,18 @@ Testy na żywej stronie 24.12 pokazały dwa problemy. Po kilku mailach w godzini
 - Broker nie przerywa wynajmu ani zwrotu, gdy klient zamknie kartę. Gdy wypożyczalnia mówi, że zwrot już ma, Broker bierze jej status.
 - Czekające wnioski Broker sprawdza co 20 sekund w tle (`PendingRentalWorker`). Prowadzący wymaga akceptacji w ciągu kilku minut, a wcześniej wysyłaliśmy ją tylko przy otwartej stronie.
 
+## Decyzja 10: wcześniejszy zwrot rozliczamy za faktyczne dni
+
+Opis projektu nie mówi, ile płaci klient, który oddał auto przed końcem terminu. Do tej pory faktura miała zawsze pełną kwotę z oferty.
+
+- Klient płaci za faktyczne dni razy cena dzienna z ubezpieczeniem, co najmniej za jeden dzień. Dni liczymy tak samo jak w ofercie, czyli dzień oddania auta jest bez opłaty.
+- Liczy się dzień zgłoszenia zwrotu, bo na to, kiedy pracownik obejrzy auto, klient nie ma wpływu.
+- Cenę liczy wypożyczalnia (`Rental.SettlePrice`), a Broker bierze ją z odpowiedzi. Prowadzący i inne grupy rozliczają się po swojemu, więc ich cen nie ruszamy.
+- `Rental.TotalPrice` ma cenę po rozliczeniu, a cena z oferty zostaje w `Offer.TotalPrice`. Dzięki temu nie trzeba nowej kolumny ani migracji.
+- Zwrot po terminie nie podnosi ceny. Dopłaty nie ma w wymaganiach, a pracownik może opisać spóźnienie w notatce.
+
+To nasza zasada, prowadzący jej jeszcze nie potwierdził. Gdy będzie chciał inaczej, zmiana jest w jednej metodzie.
+
 ## Najważniejsze ryzyka
 
 | Ryzyko | Mitygacja |

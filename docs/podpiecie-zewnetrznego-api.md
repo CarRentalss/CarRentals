@@ -183,7 +183,7 @@ JSON w camelCase, daty jako `"2026-12-01"`, statusy jako tekst. Błędy jako Pro
 | `POST /api/v1/offers` | `{carId, age, licenseYears, location, startDate, endDate}` | 201 `{offerId, carId, dailyPrice, dailyInsurancePrice, totalPrice, currency, startDate, endDate, days, expiresAt}`, 400, 404, 409 |
 | `POST /api/v1/rentals` | `{offerId, firstName, lastName, email}` | 202 `{rentalId, status: "Pending"}`, 400, 404, 409, 410 (oferta wygasła) |
 | `GET /api/v1/rentals/{rentalId}` | | 200 `{rentalId, status, reason, carId, startDate, endDate, totalPrice}`, 404 |
-| `POST /api/v1/rentals/{rentalId}/return` | `{email}` | 200 `{rentalId, status: "ReturnRequested"}`, 403 (inny email), 404, 409 |
+| `POST /api/v1/rentals/{rentalId}/return` | `{email}` | 200 `{rentalId, status: "ReturnRequested", totalPrice}` (cena za faktyczne dni), 403 (inny email), 404, 409 |
 
 Zasady:
 

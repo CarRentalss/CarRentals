@@ -575,10 +575,14 @@
           },
           "status": {
             "$ref": "#/components/schemas/RentalStatus"
+          },
+          "totalPrice": {
+            "type": "number",
+            "format": "decimal"
           }
         },
         "additionalProperties": false,
-        "description": "Odpowiedź po złożeniu wniosku albo zmianie statusu."
+        "description": "Odpowiedź po złożeniu wniosku albo zmianie statusu. TotalPrice to cena z oferty,\na po zgłoszeniu wcześniejszego zwrotu cena za faktyczne dni (co najmniej 1)."
       },
       "RentalStatusResponse": {
         "type": "object",
@@ -612,7 +616,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Status wynajmu (GET /api/v1/rentals/{rentalId})."
+        "description": "Status wynajmu (GET /api/v1/rentals/{rentalId}). Po wcześniejszym zwrocie TotalPrice to cena za faktyczne dni."
       },
       "ReturnRequest": {
         "required": [

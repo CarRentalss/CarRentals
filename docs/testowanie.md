@@ -101,6 +101,7 @@ Faktury w panelu nie widać. Idzie mailem do klienta i leży w Blob Storage. Oso
 | Dostępność sprawdzana przy wynajmie | Dwie oferty na to samo auto i termin. Drugi wniosek dostaje 409. | `RentalsEndpointTests.CreateRental_CarTakenInTheMeantime_Returns409`; `RentalServiceDbTests.CreateAsync_OverlappingOfferForSameCar_ReturnsConflict` | |
 | Zwrot przez API | `POST /api/v1/rentals/{rentalId}/return` z emailem z wniosku. Z innym emailem jest 403. | `RentalsEndpointTests.RequestReturn_ConfirmedRental_ReturnsReturnRequested`, `RentalsEndpointTests.RequestReturn_WrongEmail_Returns403` | |
 | Dostęp dla innej grupy | `bash scripts/azure/issue-partner-key.sh <nazwa>`, potem Swagger z tym kluczem. Cudzy wynajem daje 404. | `CarsEndpointTests.GetCars_OtherGroupKey_AlsoWorks`, `RentalsEndpointTests.GetRental_OfAnotherBroker_Returns404`; Skrypt sprawdza 401 bez klucza i ze złym | wydanie klucza na Azure |
+| Rozliczenie wcześniejszego zwrotu | Wynająć auto na 3 dni i od razu zgłosić zwrot. Kwota spada do ceny jednego dnia, a komunikat mówi, ile było w ofercie. Pracownik widzi obie ceny, faktura ma jeden dzień. | `DomainTests.RequestReturn_DifferentDays_ChargesActualDaysBetweenOneAndPlanned`, `RentalsEndpointTests.RequestReturn_BeforeEndDate_LowersPriceToActualDays`, `InvoicePdfTests.Create_ReturnedEarly_ChargesActualDaysAndSaysWhy`, `RentalEndpointTests.PostReturn_ProviderSettlesEarlyReturn_SavesAndReturnsLowerPrice`; `klient-wypozyczenia.spec.ts` "zwrot można zgłosić tylko dla aktywnego wypożyczenia i zmienia on status" | |
 | Swagger i opis dla innej grupy | https://app-carrentals-api.azurewebsites.net/swagger, na liście u góry "Dla brokerów innych grup". Jest 6 operacji bez panelu pracownika. | `PartnerApiDocumentTests.PartnerDocument_HasOnlyBrokerOperations`; Skrypt | |
 | Postman | Import z `docs/postman`, environment `local`, Runner. Foldery "proces wynajmu" i "Broker API: klient", potem "pracownik". | kolekcja ma testy w każdym zapytaniu, ale pipeline jej nie uruchamia | |
 
@@ -147,7 +148,7 @@ Faktury w panelu nie widać. Idzie mailem do klienta i leży w Blob Storage. Oso
 Nie ma w kodzie:
 
 - połączenia z API innej grupy (kod jest gotowy, brakuje adresu i klucza),
-- niższej ceny przy wcześniejszym zwrocie. Faktura ma zawsze pełną kwotę z oferty, a w README jest dopiero nasza propozycja rozliczenia,
+- dopłaty za zwrot po terminie. Klient płaci wtedy tyle, ile było w ofercie,
 - nagłówków i treści żądań w audycie Brokera (w Car Rental API są).
 
 Jest w kodzie, ale bez testu automatycznego:

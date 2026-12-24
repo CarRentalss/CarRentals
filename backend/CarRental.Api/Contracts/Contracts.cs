@@ -75,10 +75,13 @@ public sealed class CreateRentalRequest
     public string? Email { get; init; }
 }
 
-/// <summary>Odpowiedź po złożeniu wniosku albo zmianie statusu.</summary>
-public sealed record RentalStatusChangedResponse(Guid RentalId, RentalStatus Status);
+/// <summary>
+/// Odpowiedź po złożeniu wniosku albo zmianie statusu. TotalPrice to cena z oferty,
+/// a po zgłoszeniu wcześniejszego zwrotu cena za faktyczne dni (co najmniej 1).
+/// </summary>
+public sealed record RentalStatusChangedResponse(Guid RentalId, RentalStatus Status, decimal TotalPrice);
 
-/// <summary>Status wynajmu (GET /api/v1/rentals/{rentalId}).</summary>
+/// <summary>Status wynajmu (GET /api/v1/rentals/{rentalId}). Po wcześniejszym zwrocie TotalPrice to cena za faktyczne dni.</summary>
 public sealed record RentalStatusResponse(
     Guid RentalId,
     RentalStatus Status,
@@ -108,7 +111,7 @@ public sealed record EmployeeRentalListItem(
     RentalStatus Status,
     decimal TotalPrice);
 
-/// <summary>Szczegóły wynajmu w panelu pracownika.</summary>
+/// <summary>Szczegóły wynajmu w panelu pracownika. OfferPrice to cena z oferty, inna niż TotalPrice po wcześniejszym zwrocie.</summary>
 public sealed record EmployeeRentalDetails(
     Guid RentalId,
     int CarId,
@@ -122,6 +125,7 @@ public sealed record EmployeeRentalDetails(
     RentalStatus Status,
     string? Reason,
     decimal TotalPrice,
+    decimal OfferPrice,
     string BrokerName,
     DateTime CreatedAt,
     DateTime? ReturnRequestedAt,

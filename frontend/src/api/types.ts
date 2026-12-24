@@ -155,6 +155,8 @@ export interface EmployeeRentalDetails {
   status: RentalStatus
   reason: string | null
   totalPrice: number
+  /** Cena z oferty. Inna niż totalPrice, gdy klient oddał auto wcześniej. */
+  offerPrice: number | null
   brokerName: string
   createdAt: string
   returnRequestedAt: string | null

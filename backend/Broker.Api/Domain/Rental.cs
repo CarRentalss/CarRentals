@@ -28,6 +28,8 @@ public class Rental
     public string CarLabel { get; set; } = string.Empty;
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
+
+    /// <summary>Cena z oferty. Po wcześniejszym zwrocie wypożyczalnia może podać niższą, za faktyczne dni.</summary>
     public decimal TotalPrice { get; set; }
     public string Currency { get; set; } = "PLN";
 
@@ -50,16 +52,21 @@ public class Rental
     /// <summary>Zwrot zgłaszamy tylko dla aktywnego (potwierdzonego) wynajmu.</summary>
     public bool CanRequestReturn => Status == RentalStatus.Confirmed;
 
-    /// <summary>Zapisuje status od wypożyczalni. Zwraca true, jak coś się zmieniło.</summary>
-    public bool ApplyStatus(RentalStatus status, string? reason, DateTime nowUtc)
+    /// <summary>
+    /// Zapisuje status od wypożyczalni i cenę, gdy ją podała (rozliczenie wcześniejszego zwrotu).
+    /// Zwraca true, jak coś się zmieniło.
+    /// </summary>
+    public bool ApplyStatus(RentalStatus status, string? reason, DateTime nowUtc, decimal? totalPrice = null)
     {
-        if (Status == status && Reason == reason)
+        var price = totalPrice ?? TotalPrice;
+        if (Status == status && Reason == reason && TotalPrice == price)
         {
             return false;
         }
 
         Status = status;
         Reason = reason;
+        TotalPrice = price;
         UpdatedAtUtc = nowUtc;
         return true;
     }

@@ -66,6 +66,7 @@ public sealed class EmployeeRentalService(
     {
         var rental = await db.Rentals.AsNoTracking()
             .Include(r => r.Car)
+            .Include(r => r.Offer)
             .FirstOrDefaultAsync(r => r.Id == rentalId, cancellationToken);
 
         return rental is null ? null : ToDetails(rental);
@@ -118,7 +119,7 @@ public sealed class EmployeeRentalService(
         // Zwrot jest zapisany, więc faktura powstaje także wtedy, gdy pracownik zamknie stronę.
         await SendInvoiceAsync(rental, CancellationToken.None);
 
-        return new RentalStatusChangedResponse(rental.Id, rental.Status);
+        return new RentalStatusChangedResponse(rental.Id, rental.Status, rental.TotalPrice);
     }
 
     private async Task SendInvoiceAsync(Rental rental, CancellationToken cancellationToken)
@@ -197,6 +198,7 @@ public sealed class EmployeeRentalService(
         r.Status,
         r.Reason,
         r.TotalPrice,
+        r.Offer.TotalPrice,
         r.BrokerName,
         AsUtc(r.CreatedAtUtc),
         r.ReturnRequestedAtUtc is null ? null : AsUtc(r.ReturnRequestedAtUtc.Value),

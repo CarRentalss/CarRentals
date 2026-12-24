@@ -261,7 +261,7 @@ Zalogowany, tylko własne wypożyczenie (cudze daje `404`, żeby nie zdradzać, 
 
 Zalogowany, nagłówek `X-CSRF: 1`, bez body. Zgłoszenie zwrotu dla wypożyczenia w statusie `Confirmed` (`canRequestReturn: true`). Broker wysyła do wypożyczalni email kierowcy z wniosku. Potem pracownik widzi wynajem w panelu z filtrem "do odbioru" i potwierdza zwrot (`confirm-return`).
 
-200: obiekt jak wyżej ze statusem `ReturnRequested`. Błędy: `401`, `404`, `409` (zwrot już zgłoszony albo wypożyczenie nie jest aktywne), `503`.
+200: obiekt jak wyżej ze statusem `ReturnRequested`. Gdy klient oddaje auto naszej wypożyczalni przed końcem terminu, `totalPrice` jest już ceną za faktyczne dni (co najmniej 1). Błędy: `401`, `404`, `409` (zwrot już zgłoszony albo wypożyczenie nie jest aktywne), `503`.
 
 ---
 
@@ -458,6 +458,7 @@ Błędy: `400` (zły stan albo strona), `401`, `403`, `503` (Car Rental API nie 
   "status": "ReturnRequested",
   "reason": null,
   "totalPrice": 645.0,
+  "offerPrice": 645.0,
   "brokerName": "OurBroker",
   "createdAt": "2026-11-16T17:00:00Z",
   "returnRequestedAt": "2026-11-16T17:30:00Z",
@@ -467,6 +468,8 @@ Błędy: `400` (zły stan albo strona), `401`, `403`, `503` (Car Rental API nie 
   "hasAttachment": false
 }
 ```
+
+`offerPrice` to cena z oferty. Jest wyższa niż `totalPrice`, gdy klient oddał auto wcześniej.
 
 Błędy: `401`, `403`, `404`, `503`.
 

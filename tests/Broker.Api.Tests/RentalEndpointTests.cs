@@ -266,6 +266,24 @@ public sealed class RentalEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PostReturn_ProviderSettlesEarlyReturn_SavesAndReturnsLowerPrice()
+    {
+        using var client = _factory.CreateBrowserClient();
+        await BrokerApiFactory.LoginAsync(client, "jan");
+        var created = await RentAsync(client);
+        Assert.Equal(540m, created.TotalPrice);
+        using var refreshed = await client.GetAsync($"/api/v1/rentals/{created.RentalId}");
+        _carRental.Responder = _ => FakeCarRentalHandler.Json(
+            HttpStatusCode.OK, new { rentalId = _carRental.RentalId, status = "ReturnRequested", totalPrice = 180m });
+
+        using var response = await client.PostAsync($"/api/v1/rentals/{created.RentalId}/return", null);
+
+        var rental = await response.Content.ReadFromJsonAsync<RentalResponse>(BrokerApiFactory.Json);
+        Assert.Equal(180m, rental!.TotalPrice);
+        Assert.Equal(180m, _factory.WithDb(db => db.Rentals.Single().TotalPrice));
+    }
+
+    [Fact]
     public async Task PostReturn_RentalStillPending_Returns409()
     {
         _carRental.RentalStatusOnGet = "Pending";

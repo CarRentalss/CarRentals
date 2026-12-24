@@ -13,11 +13,23 @@ public class DomainTests
         CarId = 3,
         StartDate = new DateOnly(2026, 11, 10),
         EndDate = new DateOnly(2026, 11, 13),
+        DailyPrice = 130m,
+        DailyInsurancePrice = 30m,
         TotalPrice = 480m,
         BrokerName = "OurBroker",
         CreatedAtUtc = Now,
         ExpiresAtUtc = Now.AddMinutes(10)
     };
+
+    // Serwis wczytuje ofertę razem z wynajmem (Include), bo z niej są ceny dzienne do rozliczenia zwrotu
+    private static Rental NewConfirmedRental()
+    {
+        var offer = NewOffer();
+        var rental = offer.CreateRental("Jan", "Kowalski", "jan@example.com", Now);
+        rental.Offer = offer;
+        rental.Process(carIsActive: true, Now);
+        return rental;
+    }
 
     [Fact]
     public void IsExpired_ExactlyAtExpiry_ReturnsFalse()
@@ -73,8 +85,7 @@ public class DomainTests
     [Fact]
     public void RequestReturn_ConfirmedRental_SetsReturnRequested()
     {
-        var rental = NewOffer().CreateRental("Jan", "Kowalski", "jan@example.com", Now);
-        rental.Process(carIsActive: true, Now);
+        var rental = NewConfirmedRental();
         Assert.True(rental.CanRequestReturn);
 
         rental.RequestReturn(Now.AddDays(1));
@@ -83,6 +94,37 @@ public class DomainTests
         Assert.Equal(Now.AddDays(1), rental.ReturnRequestedAtUtc);
         Assert.True(rental.CanConfirmReturn);
         Assert.True(rental.BlocksCar);
+    }
+
+    // Wynajem 10.11 - 13.11 (3 dni po 160 zł). Zwrot przed początkiem i w pierwszym dniu to minimum, czyli jeden dzień.
+    [Theory]
+    [InlineData("2026-11-02T09:00:00", 1, 160)]
+    [InlineData("2026-11-10T18:00:00", 1, 160)]
+    [InlineData("2026-11-11T08:00:00", 1, 160)]
+    [InlineData("2026-11-12T23:59:59", 2, 320)]
+    [InlineData("2026-11-13T10:00:00", 3, 480)]
+    [InlineData("2026-11-20T10:00:00", 3, 480)]
+    public void RequestReturn_DifferentDays_ChargesActualDaysBetweenOneAndPlanned(string returnedAt, int days, int price)
+    {
+        var rental = NewConfirmedRental();
+        Assert.Equal(3, rental.BilledDays);
+
+        rental.RequestReturn(DateTime.Parse(returnedAt, System.Globalization.CultureInfo.InvariantCulture));
+
+        Assert.Equal(days, rental.BilledDays);
+        Assert.Equal(price, rental.TotalPrice);
+        Assert.Equal(480m, rental.Offer.TotalPrice);
+    }
+
+    [Fact]
+    public void CompleteReturn_EmployeeConfirmsDaysLater_ChargesDaysUntilCustomerRequest()
+    {
+        var rental = NewConfirmedRental();
+        rental.RequestReturn(new DateTime(2026, 11, 11, 12, 0, 0, DateTimeKind.Utc));
+
+        rental.CompleteReturn("anna", "Bez rys.", "abc.pdf", "application/pdf", "protokol.pdf", new DateTime(2026, 11, 13, 9, 0, 0, DateTimeKind.Utc));
+
+        Assert.Equal(160m, rental.TotalPrice);
     }
 
     [Fact]
@@ -96,8 +138,7 @@ public class DomainTests
     [Fact]
     public void CompleteReturn_ReturnRequestedRental_SetsCompletedAndAttachment()
     {
-        var rental = NewOffer().CreateRental("Jan", "Kowalski", "jan@example.com", Now);
-        rental.Process(carIsActive: true, Now);
+        var rental = NewConfirmedRental();
         rental.RequestReturn(Now);
 
         rental.CompleteReturn("anna", " Bez rys. ", "abc.pdf", "application/pdf", "protokol.pdf", Now.AddHours(1));
