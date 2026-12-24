@@ -13,6 +13,7 @@ import { SearchPage } from './pages/SearchPage'
 // Strony po zalogowaniu i politykę prywatności wczytujemy dopiero, gdy ktoś na nie wejdzie
 const EmployeeRentalDetailsPage = lazy(() => import('./pages/employee/EmployeeRentalDetailsPage').then((m) => ({ default: m.EmployeeRentalDetailsPage })))
 const EmployeeRentalsPage = lazy(() => import('./pages/employee/EmployeeRentalsPage').then((m) => ({ default: m.EmployeeRentalsPage })))
+const EmployeeOffersPage = lazy(() => import('./pages/employee/EmployeeOffersPage').then((m) => ({ default: m.EmployeeOffersPage })))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
 const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })))
 const MyRentalsPage = lazy(() => import('./pages/rentals/MyRentalsPage').then((m) => ({ default: m.MyRentalsPage })))
@@ -92,6 +93,14 @@ export function App() {
           element={
             <RequireAuth employee>
               <EmployeeRentalDetailsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="employee/offers"
+          element={
+            <RequireAuth employee>
+              <EmployeeOffersPage />
             </RequireAuth>
           }
         />

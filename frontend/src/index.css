@@ -1079,7 +1079,7 @@ select:disabled {
   gap: 6px 16px;
   margin: 0;
   font-variant-numeric: tabular-nums lining-nums;
-  align-self: start;
+  align-self: stretch;
 }
 
 .offer__prices dt {
@@ -1374,6 +1374,13 @@ select:disabled {
 }
 
 /* Panel pracownika */
+.panel-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
 .tabs {
   display: flex;
   gap: 28px;

@@ -31,6 +31,7 @@ Kod kontraktów: `backend/Broker.Api/Contracts/*.cs`. Swagger Brokera: `http://l
 | `GET /api/v1/cars/makes` | anonim | marki i modele (landing page) |
 | `GET /api/v1/cars/{provider}/{carId}` | anonim | szczegóły auta |
 | `POST /api/v1/offers` | anonim albo zalogowany | wycena (oferty od wypożyczalni) |
+| `GET /api/v1/offers/saved?ids=` | anonim | zapisane oferty z linku w mailu, ważne 10 minut |
 | `POST /api/v1/rentals` | zalogowany | wynajem z oferty ("Wynajmij") |
 | `GET /api/v1/rentals` | zalogowany | moje wypożyczenia |
 | `GET /api/v1/rentals/{rentalId}` | zalogowany, tylko własne | status wypożyczenia |
@@ -42,6 +43,7 @@ Kod kontraktów: `backend/Broker.Api/Contracts/*.cs`. Swagger Brokera: `http://l
 | `GET /api/v1/profile` | zalogowany | profil |
 | `PUT /api/v1/profile` | zalogowany | zapis profilu |
 | `GET /api/v1/employee/rentals?status=` | rola Employee | lista wynajmów naszej firmy |
+| `GET /api/v1/employee/offers?state=&page=&pageSize=` | rola Employee | zapytania i oferty wystawione przez naszą firmę |
 | `GET /api/v1/employee/rentals/{rentalId}` | rola Employee | szczegóły wynajmu |
 | `POST /api/v1/employee/rentals/{rentalId}/confirm-return` | rola Employee | P2: potwierdzenie zwrotu (multipart) |
 | `GET /api/v1/employee/rentals/{rentalId}/attachment` | rola Employee | P2: pobranie załącznika |
@@ -62,7 +64,7 @@ Query (wszystko opcjonalne):
 | `page` | int | numer strony od 1, domyślnie 1 |
 | `pageSize` | int | 1..50, domyślnie 5 |
 
-Pola `imageUrl` i `imageCredit` są opcjonalne (opis niżej przy szczegółach auta). Sortowanie: marka, model, rok malejąco, wypożyczalnia. Katalog jest w cache Brokera (domyślnie 10 min, maks. 30 min), więc `available` nie gwarantuje dostępności w terminie; sprawdza to dopiero wycena.
+Pola `imageUrl` i `imageCredit` są opcjonalne (opis niżej przy szczegółach auta). Sortowanie: marka, model, rok malejąco, wypożyczalnia. Katalog jest w cache Brokera (proces w tle odświeża go co 8 min, najdłużej leży 30 min), więc `available` nie gwarantuje dostępności w terminie; sprawdza to dopiero wycena.
 
 200:
 ```json
@@ -184,6 +186,16 @@ Broker pyta wypożyczalnię auta, a od KM3 równolegle także pozostałe włącz
 Brak ofert to dalej `200`, tylko `offers: []` (front pokazuje "Brak ofert" i ewentualnie powody z `skippedProviders`, np. `reason: "Rejected", message: "Samochód jest zajęty w wybranym terminie."`).
 
 Błędy: `400` (walidacja, brak `X-CSRF`), `404` (nieznana albo wyłączona wypożyczalnia).
+
+Zalogowany dostaje też mail z linkiem do tych ofert (`/cars/our/1?wyniki=<quoteId,quoteId>`).
+
+### GET /api/v1/offers/saved?ids=<quoteId,quoteId>
+
+Oferty z linku w mailu, bez pytania wypożyczalni jeszcze raz. Działa bez logowania, bo identyfikatory są losowe, a w odpowiedzi nie ma danych osobowych. `ids` to od 1 do 10 identyfikatorów po przecinku.
+
+200: taki sam JSON jak przy `POST /api/v1/offers`, tylko z ofertami, które są jeszcze ważne.
+
+Błędy: `400` (zły format `ids`), `404` (nie ma takich ofert), `410` (wszystkie wygasły, trzeba sprawdzić cenę jeszcze raz).
 
 ---
 
@@ -389,6 +401,46 @@ Rola `Employee` (brak sesji `401`, brak roli `403`). Broker woła `GET /api/v1/e
 
 Błędy: `400` (zły status), `401`, `403`, `503` (Car Rental API nie odpowiada).
 
+### GET /api/v1/employee/offers?state=Active&page=1&pageSize=20
+
+Rola `Employee`, tak samo jak wyżej. Zapytania brokerów (auto, wiek i staż kierowcy, termin) i oferty, które wystawiła na nie nasza wypożyczalnia, od najnowszej. Widać zapytania wszystkich brokerów, nie tylko naszego.
+
+`state` (opcjonalny): `Active` (ważna), `Expired` (wygasła bez wynajmu), `Rented` (powstał z niej wynajem). `pageSize` 1..50, domyślnie 20.
+
+200:
+```json
+{
+  "items": [
+    {
+      "offerId": "0b9f9c1e-1111-4b8e-9b1a-1d2f3a4b5c6d",
+      "carId": 1,
+      "car": "Toyota Corolla (2022)",
+      "brokerName": "OurBroker",
+      "driverAge": 27,
+      "licenseYears": 3,
+      "location": "Warszawa",
+      "startDate": "2027-01-10",
+      "endDate": "2027-01-13",
+      "dailyPrice": 180.0,
+      "dailyInsurancePrice": 35.0,
+      "totalPrice": 645.0,
+      "currency": "PLN",
+      "createdAt": "2027-01-02T09:00:00Z",
+      "expiresAt": "2027-01-02T09:10:00Z",
+      "state": "Rented",
+      "rentalId": "8f6c1c1e-4c43-4b8e-9b1a-1d2f3a4b5c6d"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1,
+  "skippedProviders": []
+}
+```
+
+Błędy: `400` (zły stan albo strona), `401`, `403`, `503` (Car Rental API nie odpowiada).
+
 ### GET /api/v1/employee/rentals/{rentalId}
 
 200:
@@ -443,7 +495,7 @@ Rola `Employee`. `200` z plikiem (`Content-Type` jak w Car Rental API, `Content-
 |---|---|---|
 | `ConnectionStrings__BrokerDb` | `Server=...;Database=BrokerDb;...` | Broker DB |
 | `Database__ApplyMigrationsOnStartup` | `false` w chmurze | migracje robi pipeline (bundle) |
-| `Providers__SearchTimeoutSeconds` | `15` | limit na całe odpytywanie wypożyczalni |
+| `Providers__SearchTimeoutSeconds` | `14` | limit na całe odpytywanie wypożyczalni, sekunda zostaje na resztę, żeby odpowiedź zmieściła się w 15 s |
 | `Providers__Our__BaseUrl` | `https://app-carrentals-api.azurewebsites.net` | nasze Car Rental API |
 | `Providers__Our__ApiKey` | (sekret) | klucz `OurBroker` z Car Rental API |
 | `Providers__Our__TimeoutSeconds` | `15` | limit pojedynczego wywołania HttpClient |
@@ -452,7 +504,9 @@ Rola `Employee`. `200` z plikiem (`Content-Type` jak w Car Rental API, `Content-
 | `Providers__Lecturer__Enabled`, `Providers__OtherGroup__Enabled` | `true` | KM3, domyślnie wyłączone; jedyne miejsce, gdzie włączamy wypożyczalnię |
 | `Providers__Lecturer__BaseUrl/ApiKey`, `Providers__OtherGroup__BaseUrl/ApiKey` | | adres i klucz (sekret) |
 | `Providers__<Klucz>__Auth__HeaderName` | `x-api-key` | nagłówek z kluczem; inne ustawienia (Bearer, OAuth2, ścieżki, mapowanie pól) w [podpiecie-zewnetrznego-api.md](podpiecie-zewnetrznego-api.md) |
-| `Catalog__CacheMinutes` | `10` | cache katalogu, 1..30 |
+| `Catalog__CacheMinutes` | `30` | cache katalogu, 1..30 |
+| `Catalog__RefreshMinutes` | `8` | co ile minut proces w tle pobiera katalog od nowa |
+| `Catalog__RetryAfterFailureSeconds` | `30` | ile sekund nie pytamy wypożyczalni, która nie odpowiedziała |
 | `AzureAd__Instance` | `https://login.microsoftonline.com/` | |
 | `AzureAd__TenantId` | | |
 | `AzureAd__ClientId` | | puste = bez Entra |

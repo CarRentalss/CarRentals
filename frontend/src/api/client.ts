@@ -18,6 +18,26 @@ const STATUS_MESSAGES: Record<number, string> = {
   504: 'Serwer nie odpowiedział na czas.',
 }
 
+// Gdy odpowiedź nie ma treści, ASP.NET Core wstawia angielską nazwę statusu. Pokazujemy wtedy nasz tekst po polsku.
+const DEFAULT_TITLES = new Set([
+  'Bad Request',
+  'Unauthorized',
+  'Forbidden',
+  'Not Found',
+  'Method Not Allowed',
+  'Conflict',
+  'Gone',
+  'Payload Too Large',
+  'Content Too Large',
+  'Unsupported Media Type',
+  'Too Many Requests',
+  'An error occurred while processing your request.',
+  'Internal Server Error',
+  'Bad Gateway',
+  'Service Unavailable',
+  'Gateway Timeout',
+])
+
 // ASP.NET Core daje ten tytuł po angielsku przy walidacji modelu.
 const DEFAULT_VALIDATION_TITLE = 'One or more validation errors occurred.'
 
@@ -66,7 +86,8 @@ export async function toApiError(response: Response): Promise<ApiError> {
   if (!problem) return new ApiError(response.status, fallback)
 
   const errors = normalizeErrors(problem.errors)
-  let title = problem.detail?.trim() || problem.title?.trim() || fallback
+  const problemTitle = problem.title?.trim() ?? ''
+  let title = problem.detail?.trim() || (DEFAULT_TITLES.has(problemTitle) ? fallback : problemTitle) || fallback
   if (title === DEFAULT_VALIDATION_TITLE || (problem.title === DEFAULT_VALIDATION_TITLE && !problem.detail)) {
     title = 'Popraw dane w formularzu.'
   }

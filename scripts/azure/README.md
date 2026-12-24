@@ -134,7 +134,7 @@ az role assignment create --assignee <login_karoliny>@pw.edu.pl --role Contribut
    - log kroku "Aktualizacja CarRental DB" (bundle stosuje InitialCreate),
    - `https://app-carrentals-api.azurewebsites.net/health` zwraca 200,
    - Swagger pod `/swagger` (Swagger__Enabled=true),
-   - App Service, Configuration: `APP_VERSION` ma numer builda (np. 1.2.7),
+   - `/health` pokazuje numer builda (np. 1.4.20),
    - portal, sqldb-carrental, Query editor: `SELECT COUNT(*) FROM Cars` daje 12,
    - Application Insights, Live metrics albo Transaction search: widać requesty.
 4. 10 minut przed demo otworzyć oba adresy, żeby aplikacje się rozgrzały.

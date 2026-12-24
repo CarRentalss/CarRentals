@@ -31,9 +31,15 @@ public sealed class CatalogServiceTests : IDisposable
         return provider;
     }
 
-    private CatalogService CreateService(params ICarRentalProvider[] providers) =>
+    private CatalogService CreateService(params ICarRentalProvider[] providers) => CreateService(0, providers);
+
+    private CatalogService CreateService(int retryAfterFailureSeconds, params ICarRentalProvider[] providers) =>
         new(new FakeRegistry(providers), TestFactory.Aggregator(timeoutSeconds: 0.5), _cache,
-            Microsoft.Extensions.Options.Options.Create(new CatalogOptions { CacheMinutes = 10 }));
+            Microsoft.Extensions.Options.Options.Create(new CatalogOptions
+            {
+                CacheMinutes = 10,
+                RetryAfterFailureSeconds = retryAfterFailureSeconds
+            }));
 
     [Fact]
     public async Task SearchAsync_NoFilters_ReturnsFirstPageOfFive()
@@ -156,6 +162,51 @@ public sealed class CatalogServiceTests : IDisposable
         Assert.Equal("other-group", skipped.Provider);
         Assert.Equal(SkipReason.Error, skipped.Reason);
         Assert.Equal(2, broken.GetCarsCalls);
+    }
+
+    [Fact]
+    public async Task SearchAsync_ProviderFailedMomentAgo_IsSkippedWithoutCallingItAgain()
+    {
+        var broken = new FakeProvider("other-group") { Error = new HttpRequestException("500") };
+        var service = CreateService(60, OurProviderWith12Cars(), broken);
+
+        await service.SearchAsync(new CarSearchQuery(), CancellationToken.None);
+        var second = await service.SearchAsync(new CarSearchQuery(), CancellationToken.None);
+
+        Assert.Equal(12, second.TotalCount);
+        Assert.Equal("other-group", Assert.Single(second.SkippedProviders).Provider);
+        Assert.Equal(1, broken.GetCarsCalls);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_ProviderFailedBefore_AsksItAgainAndClearsFailure()
+    {
+        var provider = OurProviderWith12Cars();
+        provider.Error = new HttpRequestException("500");
+        var service = CreateService(60, provider);
+        await service.SearchAsync(new CarSearchQuery(), CancellationToken.None);
+
+        provider.Error = null;
+        await service.RefreshAsync(CancellationToken.None);
+        var page = await service.SearchAsync(new CarSearchQuery(), CancellationToken.None);
+
+        Assert.Equal(12, page.TotalCount);
+        Assert.Empty(page.SkippedProviders);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_ProviderDown_KeepsLastCatalog()
+    {
+        var provider = OurProviderWith12Cars();
+        var service = CreateService(60, provider);
+        await service.RefreshAsync(CancellationToken.None);
+
+        provider.Error = new HttpRequestException("500");
+        await service.RefreshAsync(CancellationToken.None);
+        var page = await service.SearchAsync(new CarSearchQuery(), CancellationToken.None);
+
+        Assert.Equal(12, page.TotalCount);
+        Assert.Empty(page.SkippedProviders);
     }
 
     [Fact]

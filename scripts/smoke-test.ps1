@@ -1,6 +1,7 @@
 ﻿# Szybki test działającej aplikacji po docker compose up (Car Rental API na 5080, Broker na 5100).
 # Sprawdza cały przepływ KM2: katalog, oferta, wynajem z potwierdzeniem w tle, Broker, logowanie dev,
 # wynajem przez Brokera jako zwykły użytkownik i panel pracownika.
+# Zakłada wynajmy, więc jest tylko do lokalnej bazy. Stronę na Azure sprawdza scripts\test-wszystkiego.ps1.
 # Uruchom z katalogu repo:  powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
 
 param(

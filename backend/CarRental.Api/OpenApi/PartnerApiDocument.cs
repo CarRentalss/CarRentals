@@ -14,9 +14,12 @@ public static class PartnerApiDocument
 
     /// <summary>Dokument v1 ma wszystko, dokument partner wszystko poza panelem pracownika.</summary>
     public static bool Includes(string documentName, ApiDescription description) =>
-        documentName != Name || ControllerOf(description)?.ControllerTypeInfo != typeof(EmployeeRentalsController);
+        documentName != Name || !IsEmployeePanel(ControllerOf(description));
 
-    /// <summary>Nazwa metody w kontrolerze, a dla panelu pracownika z przedrostkiem Employee, żeby nazwy się nie powtarzały.</summary>
+    /// <summary>
+    /// Nazwa metody w kontrolerze, a dla panelu pracownika z nazwą kontrolera na początku (np. EmployeeRentalsList),
+    /// żeby nazwy się nie powtarzały.
+    /// </summary>
     public static string? OperationId(ApiDescription description)
     {
         var action = ControllerOf(description);
@@ -25,10 +28,12 @@ public static class PartnerApiDocument
             return null;
         }
 
-        return action.ControllerTypeInfo == typeof(EmployeeRentalsController)
-            ? $"Employee{action.ActionName}"
-            : action.ActionName;
+        return IsEmployeePanel(action) ? $"{action.ControllerName}{action.ActionName}" : action.ActionName;
     }
+
+    private static bool IsEmployeePanel(ControllerActionDescriptor? action) =>
+        action?.ControllerTypeInfo == typeof(EmployeeRentalsController)
+        || action?.ControllerTypeInfo == typeof(EmployeeOffersController);
 
     private static ControllerActionDescriptor? ControllerOf(ApiDescription description) =>
         description.ActionDescriptor as ControllerActionDescriptor;

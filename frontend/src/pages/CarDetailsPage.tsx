@@ -133,6 +133,9 @@ function QuoteSection({ car, profile, isAuthenticated, savedIds }: QuoteSectionP
       .then((saved) => {
         setResult(saved)
         setFromLink(true)
+        // Formularz ma pokazywać ten sam termin co oferty z linku
+        const [first] = saved.offers
+        if (first) setForm((f) => ({ ...f, startDate: first.startDate, endDate: first.endDate }))
         setError(null)
       })
       .catch((err: unknown) => {
@@ -291,7 +294,7 @@ function QuoteSection({ car, profile, isAuthenticated, savedIds }: QuoteSectionP
       {result && fromLink && (
         <p className="muted small">To wyniki z linku w mailu. Są ważne 10 minut od wyszukiwania.</p>
       )}
-      {result && <Offers result={result} profile={profile} isAuthenticated={isAuthenticated} />}
+      {result && <Offers result={result} profile={profile} isAuthenticated={isAuthenticated} fromLink={fromLink} />}
     </section>
   )
 }
@@ -314,9 +317,10 @@ interface OffersProps {
   result: QuoteResult
   profile: ProfileResponse | null
   isAuthenticated: boolean
+  fromLink: boolean
 }
 
-function Offers({ result, profile, isAuthenticated }: OffersProps) {
+function Offers({ result, profile, isAuthenticated, fromLink }: OffersProps) {
   const [renting, setRenting] = useState<string | null>(null)
 
   return (
@@ -359,6 +363,7 @@ function Offers({ result, profile, isAuthenticated }: OffersProps) {
                     <RentButton
                       offer={offer}
                       isAuthenticated={isAuthenticated}
+                      fromLink={fromLink}
                       onRent={() => setRenting(offer.quoteId)}
                     />
                   </div>
@@ -381,10 +386,12 @@ function Offers({ result, profile, isAuthenticated }: OffersProps) {
 function RentButton({
   offer,
   isAuthenticated,
+  fromLink,
   onRent,
 }: {
   offer: ProviderOffer
   isAuthenticated: boolean
+  fromLink: boolean
   onRent: () => void
 }) {
   const { me, login, devLogin } = useAuth()
@@ -402,8 +409,9 @@ function RentButton({
     )
   }
 
-  // Wycena anonimowa nie ma właściciela, więc po zalogowaniu wracamy na stronę auta i sprawdzamy cenę jeszcze raz.
-  const returnUrl = window.location.pathname
+  // Oferty z linku w mailu mają właściciela, więc po zalogowaniu wracamy do nich.
+  // Wycena anonimowa właściciela nie ma, wtedy wracamy na stronę auta i sprawdzamy cenę jeszcze raz.
+  const returnUrl = window.location.pathname + (fromLink ? window.location.search : '')
   return (
     <>
       <button
@@ -415,7 +423,9 @@ function RentButton({
       >
         Wynajmij
       </button>
-      <span className="muted small">Wynajem wymaga logowania. Po zalogowaniu sprawdź cenę jeszcze raz.</span>
+      <span className="muted small">
+        Wynajem wymaga logowania. {fromLink ? 'Po zalogowaniu wrócisz do tych ofert.' : 'Po zalogowaniu sprawdź cenę jeszcze raz.'}
+      </span>
     </>
   )
 }

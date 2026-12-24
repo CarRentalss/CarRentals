@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "94d555dc-a3d5-5bcc-a939-d06c396c4241",
     "name": "CarRentals",
-    "description": "Car Rentals (KM2). Proces wynajmu w naszym Car Rental API (lokalnie, http://localhost:5080) i podstawowe wywołania Broker API (http://localhost:5100).\n\nJak uruchomić:\n1. docker compose up --build (z katalogu głównego repo) albo dotnet run obu API.\n2. W Postmanie Import: ta kolekcja i environment local (docs/postman/local.postman_environment.json), wybrać environment local.\n3. Folder \"Car Rental API: proces wynajmu\" uruchomić w Runnerze w kolejności. Krok 6 czeka 15 s na potwierdzenie w tle.\n4. Potem folder \"Car Rental API: bezpieczeństwo\" i \"Broker API\".\n\nZmienne offerId i rentalId ustawiają się same w zakładce Tests.",
+    "description": "Car Rentals (KM2). Proces wynajmu w naszym Car Rental API (lokalnie, http://localhost:5080) i podstawowe wywołania Broker API (http://localhost:5100).\n\nJak uruchomić:\n1. docker compose up --build (z katalogu głównego repo) albo dotnet run obu API.\n2. W Postmanie Import: ta kolekcja i environment local (docs/postman/local.postman_environment.json), wybrać environment local.\n3. Folder \"Car Rental API: proces wynajmu\" uruchomić w Runnerze w kolejności. Krok 6 czeka 15 s na potwierdzenie w tle.\n4. Potem foldery \"Car Rental API: bezpieczeństwo\", \"Car Rental API: opis dla innej grupy\" i \"Broker API\".\n5. Na końcu po kolei \"Broker API: klient\", \"Broker API: pracownik\" i \"Broker API: dostęp bez sesji\". To cały proces wynajmu przez Brokera na dwóch kontach dev.\n\nZmienne z numerami ofert i wynajmów ustawiają się same w zakładce Tests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -750,6 +750,119 @@
       ]
     },
     {
+      "name": "Car Rental API: opis dla innej grupy",
+      "description": "Opis OpenAPI, z którego druga grupa generuje klienta, i zły klucz. Swagger w Development jest włączony.",
+      "item": [
+        {
+          "name": "Opis partner (OpenAPI)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/swagger/partner/swagger.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "swagger",
+                "partner",
+                "swagger.json"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 bez klucza\", () => pm.response.to.have.status(200));",
+                  "const paths = Object.keys(pm.response.json().paths);",
+                  "pm.test(\"6 ścieżek dla brokera\", () => pm.expect(paths).to.have.lengthOf(6));",
+                  "pm.test(\"bez panelu pracownika\", () => pm.expect(paths.join(\" \")).to.not.include(\"employee\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lista aut z filtrem po marce",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{otherGroupApiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cars?make=Toyota",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cars"
+              ],
+              "query": [
+                {
+                  "key": "make",
+                  "value": "Toyota"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"same Toyoty\", () => pm.response.json().forEach(car => pm.expect(car.make).to.eql(\"Toyota\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lista aut ze złym kluczem",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "to-nie-jest-klucz"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cars",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cars"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 ze złym kluczem\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Broker API",
       "description": "Katalog, marki, szczegóły i wycena przez Brokera (Broker woła nasze Car Rental API). Na końcu dev-login i panel pracownika przez Brokera.",
       "item": [
@@ -1206,6 +1319,1043 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Broker API: klient",
+      "description": "Zalogowany klient: profil, wycena z danymi z profilu, link do wyników, wynajem, status i zwrot. Tylko lokalnie, bo loguje przez dev-login. Uruchamiać po kolei (Runner).",
+      "item": [
+        {
+          "name": "1. Dev-login jako klient",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/auth/dev-login?name={{devCustomer}}",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "dev-login"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "{{devCustomer}}"
+                }
+              ]
+            },
+            "description": "Tylko lokalnie (Development, Auth:UseDevLogin=true). W chmurze ten adres zwraca 404, a loguje Entra ID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const me = pm.response.json();",
+                  "pm.test(\"zalogowany bez roli pracownika\", () => {",
+                  "    pm.expect(me.isAuthenticated).to.eql(true);",
+                  "    pm.expect(me.isEmployee).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Zapis profilu",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/profile",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jan\",\n  \"lastName\": \"Kowalski\",\n  \"email\": \"{{customerEmail}}\",\n  \"dateOfBirth\": \"1995-04-12\",\n  \"licenseObtainedOn\": \"2014-06-01\",\n  \"location\": \"Warszawa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const profile = pm.response.json();",
+                  "pm.test(\"profil jest kompletny, wiek i staż są policzone\", () => {",
+                  "    pm.expect(profile.isComplete).to.eql(true);",
+                  "    pm.expect(profile.missingFields).to.be.empty;",
+                  "    pm.expect(profile.age).to.be.above(17);",
+                  "    pm.expect(profile.licenseYears).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Profil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/profile",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "profile"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"zapisane miasto\", () => pm.expect(pm.response.json().location).to.eql(\"Warszawa\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Zapis profilu osoby niepełnoletniej",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/profile",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jan\",\n  \"lastName\": \"Kowalski\",\n  \"email\": \"{{customerEmail}}\",\n  \"dateOfBirth\": \"{{childBirthDate}}\",\n  \"licenseObtainedOn\": null,\n  \"location\": \"Warszawa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const birth = new Date();",
+                  "birth.setUTCFullYear(birth.getUTCFullYear() - 10);",
+                  "pm.collectionVariables.set(\"childBirthDate\", birth.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400, kierowca musi mieć 18 lat\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"błąd jest przy dacie urodzenia\", () => pm.expect(pm.response.json().errors).to.have.property(\"dateOfBirth\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Wycena z danymi z profilu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/offers",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "offers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"provider\": \"our\",\n  \"carId\": \"3\",\n  \"startDate\": \"{{startDate}}\",\n  \"endDate\": \"{{endDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Bez wieku, stażu i miasta w treści, bo zalogowanemu Broker bierze je z profilu. Po tej wycenie idzie też mail z linkiem do wyników (lokalnie tylko do logu)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Termin daleko w przyszłości i losowy, żeby kolejne przebiegi nie trafiały na zajęte auto (409)",
+                  "const offset = 40 + Math.floor(Math.random() * 300);",
+                  "const start = new Date();",
+                  "start.setUTCDate(start.getUTCDate() + offset);",
+                  "const end = new Date(start);",
+                  "end.setUTCDate(end.getUTCDate() + 3);",
+                  "const fmt = d => d.toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set(\"startDate\", fmt(start));",
+                  "pm.collectionVariables.set(\"endDate\", fmt(end));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json();",
+                  "const own = res.offers.find(o => o.provider === \"our\");",
+                  "pm.test(\"jest oferta naszej wypożyczalni\", () => pm.expect(own).to.be.an(\"object\"));",
+                  "pm.test(\"oferty są od najtańszej\", () => {",
+                  "    const totals = res.offers.map(o => o.totalPrice);",
+                  "    pm.expect(totals).to.eql([...totals].sort((a, b) => a - b));",
+                  "});",
+                  "pm.collectionVariables.set(\"quoteId\", own.quoteId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Wyniki z linku w mailu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/offers/saved?ids={{quoteId}}",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "offers",
+                "saved"
+              ],
+              "query": [
+                {
+                  "key": "ids",
+                  "value": "{{quoteId}}"
+                }
+              ]
+            },
+            "description": "Link z maila prowadzi na /cars/our/3?wyniki=<ids>, a strona pobiera oferty stąd. Po 10 minutach jest 410."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"ta sama oferta\", () => pm.expect(pm.response.json().offers[0].quoteId).to.eql(pm.collectionVariables.get(\"quoteId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Wniosek o wynajem bez X-CSRF",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/rentals",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quoteId\": \"{{quoteId}}\",\n  \"firstName\": \"Jan\",\n  \"lastName\": \"Kowalski\",\n  \"email\": \"{{customerEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 bez X-CSRF: 1\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Wniosek o wynajem",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/rentals",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quoteId\": \"{{quoteId}}\",\n  \"firstName\": \"Jan\",\n  \"lastName\": \"Kowalski\",\n  \"email\": \"{{customerEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 Accepted\", () => pm.response.to.have.status(202));",
+                  "const rental = pm.response.json();",
+                  "pm.test(\"status Pending, zwrotu jeszcze nie można zgłosić\", () => {",
+                  "    pm.expect(rental.status).to.eql(\"Pending\");",
+                  "    pm.expect(rental.canRequestReturn).to.eql(false);",
+                  "});",
+                  "pm.collectionVariables.set(\"brokerRentalId\", rental.rentalId);",
+                  "pm.collectionVariables.set(\"providerRentalId\", rental.providerRentalId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Ta sama oferta drugi raz",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/rentals",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rentals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quoteId\": \"{{quoteId}}\",\n  \"firstName\": \"Jan\",\n  \"lastName\": \"Kowalski\",\n  \"email\": \"{{customerEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409, oferta już wykorzystana\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Status po potwierdzeniu w tle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/rentals/{{brokerRentalId}}",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rentals",
+                "{{brokerRentalId}}"
+              ]
+            },
+            "description": "Czeka 15 s w Pre-request, tak jak krok 6 w procesie Car Rental API."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Proces w tle potwierdza wniosek po 10 s i sprawdza bazę co 5 s, więc czekamy 15 s",
+                  "setTimeout(() => {}, 15000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const rental = pm.response.json();",
+                  "pm.test(\"wynajem potwierdzony, można zgłosić zwrot\", () => {",
+                  "    pm.expect(rental.status).to.eql(\"Confirmed\");",
+                  "    pm.expect(rental.canRequestReturn).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Moje wypożyczenia",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/rentals",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rentals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"nowy wynajem jest na liście\", () => {",
+                  "    pm.expect(pm.response.json().map(r => r.rentalId)).to.include(pm.collectionVariables.get(\"brokerRentalId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. Zgłoszenie zwrotu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/rentals/{{brokerRentalId}}/return",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rentals",
+                "{{brokerRentalId}}",
+                "return"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status ReturnRequested\", () => pm.expect(pm.response.json().status).to.eql(\"ReturnRequested\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13. Klient w panelu pracownika",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/employee/rentals",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employee",
+                "rentals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403, konto nie ma roli Employee\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Broker API: pracownik",
+      "description": "Potwierdzenie zwrotu przez Brokera. Uruchomić po folderze \"Broker API: klient\", bo tam powstaje wynajem.",
+      "item": [
+        {
+          "name": "1. Dev-login jako pracownik",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/auth/dev-login?name={{devEmployee}}&role=Employee",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "dev-login"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "{{devEmployee}}"
+                },
+                {
+                  "key": "role",
+                  "value": "Employee"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"rola Employee\", () => pm.expect(pm.response.json().isEmployee).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Wynajmy do odbioru",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/employee/rentals?status=ReturnRequested",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employee",
+                "rentals"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ReturnRequested"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test(\"jest wynajem klienta\", () => pm.expect(list.map(r => r.rentalId)).to.include(pm.collectionVariables.get(\"providerRentalId\")));",
+                  "pm.test(\"tylko status ReturnRequested\", () => list.forEach(r => pm.expect(r.status).to.eql(\"ReturnRequested\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Zapytania i oferty naszej firmy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/employee/offers?state=Rented&page=1&pageSize=20",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employee",
+                "offers"
+              ],
+              "query": [
+                {
+                  "key": "state",
+                  "value": "Rented"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test(\"jest oferta, z której powstał wynajem klienta\", () => pm.expect(page.items.map(o => o.rentalId)).to.include(pm.collectionVariables.get(\"providerRentalId\")));",
+                  "pm.test(\"tylko stan Rented\", () => page.items.forEach(o => pm.expect(o.state).to.eql(\"Rented\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Szczegóły wynajmu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/employee/rentals/{{providerRentalId}}",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employee",
+                "rentals",
+                "{{providerRentalId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"dane klienta i brokera\", () => {",
+                  "    pm.expect(r.lastName).to.eql(\"Kowalski\");",
+                  "    pm.expect(r.brokerName).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(r.hasAttachment).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Potwierdzenie zwrotu (notatka + PDF)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=----CarRentalsBoundary7MA4YWxkTrZu0gW"
+              },
+              {
+                "key": "X-CSRF",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/employee/rentals/{{providerRentalId}}/confirm-return",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employee",
+                "rentals",
+                "{{providerRentalId}}",
+                "confirm-return"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "------CarRentalsBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"Note\"\r\n\r\nAuto oddane czyste, bez uszkodzeń, pełny bak.\r\n------CarRentalsBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"File\"; filename=\"protokol-zwrotu.pdf\"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4\n% Protokol zwrotu auta (plik testowy z Postmana)\n%%EOF\r\n------CarRentalsBoundary7MA4YWxkTrZu0gW--\r\n"
+            },
+            "description": "Treść jest taka sama jak w kroku 10 procesu Car Rental API. Po potwierdzeniu klient dostaje fakturę PDF mailem (lokalnie mail idzie do logu)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status Completed\", () => pm.expect(pm.response.json().status).to.eql(\"Completed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Załącznik",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/employee/rentals/{{providerRentalId}}/attachment",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employee",
+                "rentals",
+                "{{providerRentalId}}",
+                "attachment"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"plik PDF\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Wylogowanie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF",
+                "value": "1"
+              }
+            ],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Broker API: dostęp bez sesji",
+      "description": "Po wylogowaniu wszystkie endpointy klienta i pracownika mają dać 401. Uruchomić na końcu.",
+      "item": [
+        {
+          "name": "Kto jest zalogowany (nikt)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/auth/me",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"bez sesji\", () => pm.expect(pm.response.json().isAuthenticated).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profil bez sesji",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/profile",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "profile"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 bez logowania\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Moje wypożyczenia bez sesji",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/rentals",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rentals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 bez logowania\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Panel pracownika bez sesji",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/employee/rentals",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employee",
+                "rentals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401 bez logowania\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Zepsuty link do wyników",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/offers/saved?ids=zepsuty",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "offers",
+                "saved"
+              ],
+              "query": [
+                {
+                  "key": "ids",
+                  "value": "zepsuty"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400, zły numer w linku\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -1232,6 +2382,26 @@
     {
       "key": "endDate",
       "value": ""
+    },
+    {
+      "key": "quoteId",
+      "value": ""
+    },
+    {
+      "key": "brokerRentalId",
+      "value": ""
+    },
+    {
+      "key": "providerRentalId",
+      "value": ""
+    },
+    {
+      "key": "childBirthDate",
+      "value": ""
+    },
+    {
+      "key": "devCustomer",
+      "value": "jan.kowalski"
     }
   ]
 }

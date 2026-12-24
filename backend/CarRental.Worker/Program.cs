@@ -60,9 +60,8 @@ app.Logger.LogInformation(serviceBus.IsConfigured
     : "CarRental.Worker: brak ServiceBus:ConnectionString, działa tylko zbieranie zaległych wniosków z bazy.");
 
 // /health dla App Service (health check i sprawdzenie po wdrożeniu w pipeline)
-var appVersion = app.Configuration["APP_VERSION"]
-    ?? typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-    ?? "dev";
+var appVersion = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+    .Split('+')[0] ?? "dev";
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
     ResponseWriter = (context, report) => context.Response.WriteAsJsonAsync(new

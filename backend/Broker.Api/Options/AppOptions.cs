@@ -7,11 +7,23 @@ public sealed class CatalogOptions
 {
     public const string SectionName = "Catalog";
 
+    /// <summary>Jak długo katalog może leżeć w cache. Zwykle jest świeższy, bo proces w tle podmienia go co RefreshMinutes.</summary>
     [Range(1, 30)]
-    public int CacheMinutes { get; set; } = 10;
+    public int CacheMinutes { get; set; } = 30;
 
     /// <summary>Czy proces w tle ma odświeżać katalog, zanim wygaśnie. Wtedy użytkownik nie czeka na wypożyczalnie.</summary>
     public bool WarmupEnabled { get; set; } = true;
+
+    /// <summary>Co ile minut proces w tle pobiera katalog od nowa.</summary>
+    [Range(1, 30)]
+    public int RefreshMinutes { get; set; } = 8;
+
+    /// <summary>
+    /// Ile sekund nie pytamy wypożyczalni, która przed chwilą nie odpowiedziała. Bez tego każde wejście na listę
+    /// czekało pełne 15 s, dopóki wypożyczalnia nie wstała. 0 wyłącza przerwę.
+    /// </summary>
+    [Range(0, 300)]
+    public int RetryAfterFailureSeconds { get; set; } = 30;
 }
 
 /// <summary>Sprzątanie starych wycen w tle (część punktu "clear data").</summary>

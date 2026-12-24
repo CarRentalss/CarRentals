@@ -83,6 +83,7 @@ builder.Services.AddScoped<CarCatalogService>();
 builder.Services.AddScoped<OfferService>();
 builder.Services.AddScoped<RentalService>();
 builder.Services.AddScoped<EmployeeRentalService>();
+builder.Services.AddScoped<EmployeeOfferService>();
 builder.Services.AddScoped<RentalConfirmationProcessor>();
 
 // ---------- Usługi Azure (Blob, Service Bus, ACS Email) ----------
@@ -279,10 +280,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-// /health: status i wersja aplikacji (APP_VERSION z App Service, inaczej wersja assembly z pipeline)
-var appVersion = app.Configuration["APP_VERSION"]
-    ?? typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-    ?? "dev";
+// /health: status i numer builda. Numer jest w assembly (-p:Version w pipeline), po plusie jest tylko skrót commita.
+var appVersion = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+    .Split('+')[0] ?? "dev";
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
     ResponseWriter = (context, report) =>

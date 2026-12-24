@@ -135,6 +135,7 @@ az webapp config connection-string set -g "$RG" -n "$API_APP" -t SQLAzure \
   --settings CarRentalDb="$CS_CARRENTAL" -o none
 az webapp config appsettings set -g "$RG" -n "$API_APP" -o none --settings \
   ASPNETCORE_ENVIRONMENT=Production \
+  ASPNETCORE_FORWARDEDHEADERS_ENABLED=true \
   Database__ApplyMigrationsOnStartup=false \
   ApiKeys__Clients__0__Name=OurBroker \
   ApiKeys__Clients__0__Key="$KEY_BROKER" \
@@ -145,7 +146,8 @@ az webapp config appsettings set -g "$RG" -n "$API_APP" -o none --settings \
   Swagger__Enabled=true
 
 # Broker API (React jest w wwwroot, więc to też adres frontu).
-# ASPNETCORE_FORWARDEDHEADERS_ENABLED: App Service kończy TLS na proxy, bez tego redirect_uri do Entra wyszedłby jako http://
+# ASPNETCORE_FORWARDEDHEADERS_ENABLED: App Service kończy TLS na proxy. Bez tego redirect_uri do Entra wyszedłby jako http://,
+# a nagłówek HSTS w ogóle by się nie wysłał (dlatego API też to ma).
 az webapp config connection-string set -g "$RG" -n "$BROKER_APP" -t SQLAzure \
   --settings BrokerDb="$CS_BROKER" -o none
 az webapp config appsettings set -g "$RG" -n "$BROKER_APP" -o none --settings \

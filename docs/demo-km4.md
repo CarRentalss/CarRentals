@@ -26,7 +26,8 @@ Karty: aplikacja (https://app-carrentals-broker.azurewebsites.net), Swagger Car 
 2. Szczegóły, notatka i zdjęcie albo PDF, potwierdzenie zwrotu.
 3. Skrzynka klienta: mail o zakończeniu z fakturą PDF w załączniku.
 4. Portal Azure, Blob Storage: w kontenerze attachments jest protokół i faktura.
-5. Użytkownik bez roli nie widzi panelu, a wejście na adres daje 403.
+5. Widok "Zapytania i oferty": wszystkie zapytania o cenę do naszej wypożyczalni, z brokerem, kierowcą i ceną. Z oferty wynajętej jest link do wynajmu.
+6. Użytkownik bez roli nie widzi panelu, a wejście na adres daje 403.
 
 ## 4. Backend i chmura (3 min)
 

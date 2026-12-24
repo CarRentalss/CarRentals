@@ -11,7 +11,7 @@ using Microsoft.Identity.Web;
 namespace Broker.Api.Providers.OurCarRental;
 
 /// <summary>
-/// Proxy panelu pracownika do naszego Car Rental API (/api/v1/employee/rentals).
+/// Proxy panelu pracownika do naszego Car Rental API (/api/v1/employee/rentals i /api/v1/employee/offers).
 /// Z Entra: token pracownika pobrany przez Microsoft.Identity.Web (rola Employee jest w tokenie).
 /// Lokalnie z dev-login: nagłówki X-Dev-Employee / X-Dev-Roles (Car Rental API przyjmuje je tylko w Development).
 /// </summary>
@@ -27,6 +27,7 @@ public sealed class OurEmployeeClient(
     public const string DevRolesHeader = "X-Dev-Roles";
 
     private const string BasePath = "api/v1/employee/rentals";
+    private const string OffersPath = "api/v1/employee/offers";
 
     public Task<ServiceResult<IReadOnlyList<EmployeeRentalListItem>>> ListAsync(RentalStatus? status, CancellationToken cancellationToken)
     {
@@ -84,6 +85,18 @@ public sealed class OurEmployeeClient(
                 return new AttachmentFile(content, contentType, fileName);
             },
             cancellationToken);
+
+    /// <summary>Zapytania i oferty naszej wypożyczalni, od najnowszej.</summary>
+    public Task<ServiceResult<PagedResult<EmployeeOfferListItem>>> ListOffersAsync(EmployeeOfferQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var state = query.State is null ? string.Empty : $"&state={query.State}";
+        return SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Get, $"{OffersPath}?page={query.Page}&pageSize={query.PageSize}{state}"),
+            async (response, ct) => (await response.Content.ReadFromJsonAsync<PagedResult<EmployeeOfferListItem>>(OurCarRentalClient.Json, ct))!,
+            cancellationToken);
+    }
 
     private async Task<ServiceResult<T>> SendAsync<T>(
         Func<HttpRequestMessage> createRequest,

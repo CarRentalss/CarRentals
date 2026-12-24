@@ -23,7 +23,8 @@ export interface PolledApiState<T> {
 
 /**
  * Jak useApi, ale po każdej odpowiedzi pyta jeszcze raz co intervalMs, dopóki keepPolling(data) zwraca true
- * (np. wynajem ma status Pending). Fetcher i keepPolling muszą być stałe (useCallback albo funkcja z modułu).
+ * (np. wynajem ma status Pending). Po błędzie sieci albo serwera też próbuje dalej, bo wniosek jest ciągle w toku.
+ * Fetcher i keepPolling muszą być stałe (useCallback albo funkcja z modułu).
  */
 export function usePolledApi<T>(fetcher: Fetcher<T>, intervalMs: number, keepPolling: (data: T) => boolean): PolledApiState<T> {
   const [nonce, setNonce] = useState(0)
@@ -32,18 +33,22 @@ export function usePolledApi<T>(fetcher: Fetcher<T>, intervalMs: number, keepPol
   useEffect(() => {
     const controller = new AbortController()
     let timer: number | undefined
+    let waiting = false
 
     const run = () => {
       fetcher(controller.signal).then(
         (data) => {
           setState({ source: fetcher, data, error: null, status: null })
-          if (keepPolling(data)) timer = window.setTimeout(run, intervalMs)
+          waiting = keepPolling(data)
+          if (waiting) timer = window.setTimeout(run, intervalMs)
         },
         (err: unknown) => {
           if (isAbortError(err)) return
           const status = err instanceof ApiError ? err.status : null
           // Ostatnie dane zostają na ekranie, pokazujemy tylko błąd
           setState((prev) => ({ source: fetcher, data: prev.source === fetcher ? prev.data : null, error: errorMessage(err), status }))
+          // Status 0 to brak połączenia. Przy 401, 403 i 404 ponawianie nic nie da.
+          if (waiting && (status === null || status === 0 || status >= 500)) timer = window.setTimeout(run, intervalMs)
         },
       )
     }

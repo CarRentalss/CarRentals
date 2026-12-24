@@ -84,7 +84,9 @@ Szybkie sprawdzenie całości (Windows, drugi terminal, po starcie kontenerów):
 powershell -ExecutionPolicy Bypass -File .\scripts\smoke-test.ps1
 ```
 
-Skrypt czeka na `/health` obu API, potem sprawdza katalog, ofertę, wynajem z potwierdzeniem w tle, Brokera z Reactem, wycenę, wynajem przez Brokera jako zwykły użytkownik (dev-login bez roli, czekanie na Confirmed), dev-login pracownika, profil i to, że pracownik widzi ten wynajem w panelu. Na końcu wypisuje liczbę OK i BLAD.
+Stronę na Azure sprawdza osobny skrypt `scripts/test-wszystkiego.ps1`: katalog, wycenę, dostęp bez sesji, nagłówki, Swagger i czasy odpowiedzi. Nie zakłada wynajmów. Wycena zapisuje tylko zwykłą ofertę, która po 10 minutach wygasa.
+
+`smoke-test.ps1` czeka na `/health` obu API, potem sprawdza katalog, ofertę, wynajem z potwierdzeniem w tle, Brokera z Reactem, wycenę, wynajem przez Brokera jako zwykły użytkownik (dev-login bez roli, czekanie na Confirmed), dev-login pracownika, profil i to, że pracownik widzi ten wynajem w panelu. Na końcu wypisuje liczbę OK i BLAD.
 
 Logowanie lokalnie działa bez Entra ID (dev-login): przycisk Zaloguj w aplikacji albo np. http://localhost:5100/api/v1/auth/dev-login?name=anna&role=Employee&returnUrl=/employee/rentals (pracownik). Działa tylko w Development.
 
@@ -165,7 +167,7 @@ Reguły wymusza ruleset na GitHubie (main i develop), który ustawia Jaga: PR z 
 
 ## Wersje
 
-Numer builda ma format 1.<numer checkpointu>.<kolejny build>, np. 1.2.17. Ustawiamy go w `azure-pipelines.yml` (`name: $(Major).$(Minor).$(Rev:r)`, Minor = numer checkpointu, licznik zeruje się sam po zmianie Minor). Ten sam numer idzie do assembly (`-p:Version`), do stopki frontu (`VITE_APP_VERSION`) i do ustawienia `APP_VERSION` na App Service, więc widać, która wersja jest wdrożona. Na koniec sprintu tag `v1.<KM>.0` na main.
+Numer builda ma format 1.<numer checkpointu>.<kolejny build>, np. 1.2.17. Ustawiamy go w `azure-pipelines.yml` (`name: $(Major).$(Minor).$(Rev:r)`, Minor = numer checkpointu, licznik zeruje się sam po zmianie Minor). Ten sam numer idzie do assembly (`-p:Version`), do stopki frontu (`VITE_APP_VERSION`) i do `/health`, więc widać, która wersja jest wdrożona. Na koniec sprintu tag `v1.<KM>.0` na main.
 
 ## Konwencja tras
 
@@ -257,6 +259,8 @@ Broker ma adapter do API prowadzącego (OAuth2, wycena po liczbie dni, akceptacj
 
 ## Testy
 
+Każda funkcja z opisem, jak ją sprawdzić ręcznie i który test ją pokrywa: [docs/testowanie.md](docs/testowanie.md).
+
 Test obciążeniowy (50 połączeń naraz, `scripts/load-test.ps1`) i jego wynik są w [docs/load-test-km4.md](docs/load-test-km4.md). Scenariusz pokazu na KM4: [docs/demo-km4.md](docs/demo-km4.md).
 
 ```bash
@@ -281,8 +285,8 @@ cd ../tests/e2e && npm ci && npx playwright install chromium && npm test
 - `tests/CarRental.Api.IntegrationTests`: baza na SQL Server 2022 w Testcontainers (migracje i seed, unikalny OfferId, status zapisany jako tekst, Restrict na kluczach obcych, transakcja przy wynajmie).
 - `tests/Broker.Api.Tests`: agregator (limit 15 s, pominięcie wolnej wypożyczalni), dostawca z konfiguracji (mapowanie, klucz, OAuth2, timeout, 401/500) i jego rejestracja, profil, testy integracyjne Broker z prawdziwym Car Rental API uruchomionym w pamięci.
 - Frontend: Vitest + Testing Library.
-- `tests/e2e`: Playwright (Chromium), 15 testów dla trzech funkcji: wyszukiwanie aut, szczegóły auta z wyceną, dostęp i prywatność. Domyślnie na zbudowanym React i mocku Brokera, z `E2E_BASE_URL` na prawdziwej aplikacji. Opis: [tests/e2e/README.md](tests/e2e/README.md).
-- Postman: proces wynajmu na lokalnym Car Rental API i wywołania Brokera z testami w zakładce Tests: [docs/postman](docs/postman). Import kolekcji i environmentu `local`, potem Runner.
+- `tests/e2e`: Playwright (Chromium), 60 testów. Bez logowania: wyszukiwanie, wycena, dostęp i prywatność, wygląd na telefonie. Po zalogowaniu: wynajem, Moje wypożyczenia, profil, link z maila, panel pracownika i cały proces na dwóch kontach. Domyślnie na zbudowanym React i mocku Brokera, z `E2E_BASE_URL` na prawdziwej aplikacji (wtedy testy po zalogowaniu są pomijane). Opis: [tests/e2e/README.md](tests/e2e/README.md).
+- Postman: proces wynajmu na lokalnym Car Rental API i przez Brokera (klient, potem pracownik), z testami w zakładce Tests: [docs/postman](docs/postman). Import kolekcji i environmentu `local`, potem Runner.
 - Test case'y do ADO Test Plans: [docs/ado/test-cases.md](docs/ado/test-cases.md).
 
 ## Azure
@@ -334,9 +338,9 @@ Zasoby i ustawienia zakłada skrypt `scripts/azure/setup-km3.sh` (Cloud Shell, p
 
 Pipeline Jagna676.CarRentals w ADO uruchamia się przy każdym PR do develop i main oraz po każdym merge'u.
 
-- Build: npm ci, skan paczek npm (`npm audit --audit-level=high`), lint, build Reacta i kopia `frontend/dist` do `wwwroot` Brokera; restore, skan paczek NuGet (`dotnet list package --vulnerable --include-transitive`, przerywa build), build z analizatorami Roslyn i wersją, publish obu API i CarRental.Worker, bundle migracji EF dla obu baz. Artefakty: `carrental-api`, `carrental-worker`, `broker-api`, `efbundles`.
+- Build: npm ci, skan paczek npm (`npm audit --audit-level=high`), lint, build Reacta i kopia `frontend/dist` do `wwwroot` Brokera; restore, skan paczek NuGet (`dotnet list package --vulnerable --include-transitive`, przerywa build), build z analizatorami Roslyn i wersją, publish obu API i CarRental.Worker (ReadyToRun), bundle migracji EF dla obu baz. Artefakty: `carrental-api`, `carrental-worker`, `broker-api`, `efbundles`.
 - Test: `dotnet test` całej solucji (też testy bazy w Testcontainers, agent ubuntu-latest ma Dockera), raport pokrycia (coverlet) w zakładce Code Coverage, próg pokrycia liniami 40% (`minCoverage`), testy frontu (Vitest) w zakładce Tests, testy E2E (Playwright) na zbudowanym React i mocku Brokera.
-- Deploy (tylko z main, environment `dev`): migracje obu baz przez bundle, Car Rental API, CarRental.Worker (gdy jest App Service `app-carrentals-worker`) i Broker API (z Reactem) na App Service, `APP_VERSION`, smoke test `GET /health`.
+- Deploy (tylko z main, environment `dev`): migracje obu baz przez bundle, Car Rental API, CarRental.Worker (gdy jest App Service `app-carrentals-worker`) i Broker API (z Reactem) na App Service. Aplikacje idą po kolei, pipeline czeka na `/health` z nową wersją, a na końcu sprawdza listę aut przez Brokera.
 - E2E (po Deploy): te same testy Playwright na wdrożonej aplikacji dev (`e2eBaseUrl`), raport HTML jako artefakt `e2e-raport-dev`.
 
 Deploy włącza zmienna `deployToAzure` (warunek przy kompilacji YAML). Migracje w Deploy idą tylko wtedy, gdy są w repo, więc najpierw commit folderów Migrations, potem włączenie deployu. Od 17.11 jest `'true'` (service connection `sc-azure-carrentals`, variable group `carrentals-dev` i environment `dev` są założone). Zasoby Azure i kolejność kroków: [scripts/azure/README.md](scripts/azure/README.md).

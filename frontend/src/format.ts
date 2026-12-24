@@ -1,4 +1,4 @@
-import type { ProfileField, RentalStatus } from './api/types'
+import type { OfferState, ProfileField, RentalStatus } from './api/types'
 
 // Formatowanie dat i kwot po polsku.
 
@@ -56,12 +56,32 @@ export function daysLabel(days: number): string {
   return days === 1 ? '1 dzień' : `${days} dni`
 }
 
+/** "1 rok", "3 lata", "27 lat". */
+export function yearsLabel(years: number): string {
+  if (years === 1) return '1 rok'
+  const few = years % 10 >= 2 && years % 10 <= 4 && !(years % 100 >= 12 && years % 100 <= 14)
+  return `${years} ${few ? 'lata' : 'lat'}`
+}
+
+export const OFFER_STATE_LABELS: Record<OfferState, string> = {
+  Active: 'Ważna',
+  Expired: 'Wygasła',
+  Rented: 'Wynajęta',
+}
+
 export const STATUS_LABELS: Record<RentalStatus, string> = {
   Pending: 'Oczekuje na potwierdzenie',
   Confirmed: 'Aktywne',
   Rejected: 'Odrzucone',
   ReturnRequested: 'Do odbioru',
   Completed: 'Zakończone',
+}
+
+/** Komunikat po zgłoszeniu zwrotu. Część wypożyczalni kończy wynajem od razu, bez odbioru przez pracownika. */
+export function returnMessage(carLabel: string, status: RentalStatus): string {
+  return status === 'Completed'
+    ? `Zwrot przyjęty: ${carLabel}. Wypożyczalnia od razu zakończyła wynajem.`
+    : `Zgłosiliśmy zwrot: ${carLabel}. Pracownik wypożyczalni potwierdzi odbiór auta.`
 }
 
 /** Statusy z punktu widzenia klienta (Moje wypożyczenia). */

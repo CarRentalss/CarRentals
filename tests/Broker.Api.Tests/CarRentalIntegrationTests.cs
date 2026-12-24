@@ -289,6 +289,34 @@ public sealed class CarRentalIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetEmployeeOffers_AfterQuoteInBroker_ReturnsInquiryWithOffer()
+    {
+        using var customer = _broker.CreateBrowserClient();
+        using var quoteResponse = await customer.PostAsJsonAsync("/api/v1/offers", new
+        {
+            provider = "our",
+            carId = "3",
+            startDate = Today.AddDays(20),
+            endDate = Today.AddDays(22),
+            age = 27,
+            licenseYears = 5,
+            location = "Warszawa"
+        });
+        quoteResponse.EnsureSuccessStatusCode();
+        using var employee = _broker.CreateBrowserClient();
+        await BrokerApiFactory.LoginAsync(employee, "anna", "Employee");
+
+        var page = await employee.GetFromJsonAsync<PagedResult<EmployeeOfferListItem>>(
+            "/api/v1/employee/offers?state=Active&pageSize=10", BrokerApiFactory.Json);
+
+        var offer = Assert.Single(page!.Items);
+        Assert.Equal(27, offer.DriverAge);
+        Assert.Equal("OurBroker", offer.BrokerName);
+        Assert.Equal(OfferState.Active, offer.State);
+        Assert.Null(offer.RentalId);
+    }
+
+    [Fact]
     public async Task GetEmployeeRentals_UnknownRental_Returns404FromCarRentalApi()
     {
         using var client = _broker.CreateBrowserClient();

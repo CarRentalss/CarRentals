@@ -12,6 +12,7 @@ public sealed record CatalogSnapshot(IReadOnlyList<CarListItem> Cars, IReadOnlyL
 /// <summary>
 /// Katalog aut ze wszystkich aktywnych wypożyczalni. Katalog każdej wypożyczalni trzymamy w IMemoryCache
 /// (wymaganie: najwyżej 30 minut), filtrujemy i stronicujemy w pamięci. Dostępność w terminie sprawdza dopiero wycena.
+/// Gdy wypożyczalnia chwilowo leży, pokazujemy jej ostatni katalog, dopóki nie minie te 30 minut.
 /// </summary>
 public sealed class CatalogService(
     IProviderRegistry registry,
@@ -23,11 +24,17 @@ public sealed class CatalogService(
 
     public static string CacheKey(string providerCode) => $"catalog:{providerCode}";
 
-    /// <summary>Wszystkie auta: z cache, a brakujące katalogi pobiera równolegle (limit 15 s).</summary>
+    private static string FailureKey(string providerCode) => $"catalog-failure:{providerCode}";
+
+    /// <summary>
+    /// Wszystkie auta: z cache, a brakujące katalogi pobiera równolegle (limit 15 s).
+    /// Wypożyczalnia, która przed chwilą nie odpowiedziała, jest od razu pominięta, żeby strona nie czekała.
+    /// </summary>
     public async Task<CatalogSnapshot> GetAllCarsAsync(CancellationToken cancellationToken)
     {
         var providers = await registry.GetActiveAsync(cancellationToken);
         var cars = new List<CarListItem>();
+        var skipped = new List<SkippedProvider>();
         var toFetch = new List<ICarRentalProvider>();
 
         foreach (var provider in providers)
@@ -36,20 +43,24 @@ public sealed class CatalogService(
             {
                 cars.AddRange(cached);
             }
+            else if (cache.TryGetValue(FailureKey(provider.Code), out SkippedProvider? failure) && failure is not null)
+            {
+                skipped.Add(failure);
+            }
             else
             {
                 toFetch.Add(provider);
             }
         }
 
-        if (toFetch.Count == 0)
+        if (toFetch.Count > 0)
         {
-            return new CatalogSnapshot(cars, []);
+            var fetched = await FetchAsync(toFetch, cancellationToken);
+            cars.AddRange(fetched.Cars);
+            skipped.AddRange(fetched.Skipped);
         }
 
-        var fetched = await FetchAsync(toFetch, cancellationToken);
-        cars.AddRange(fetched.Cars);
-        return new CatalogSnapshot(cars, fetched.Skipped);
+        return new CatalogSnapshot(cars, skipped);
     }
 
     /// <summary>
@@ -66,9 +77,18 @@ public sealed class CatalogService(
         foreach (var success in result.Results)
         {
             var items = success.Value.Select(car => ToListItem(success.Provider, car)).ToList();
-            // Błędów nie cache'ujemy, żeby następne żądanie spróbowało jeszcze raz
             cache.Set<IReadOnlyList<CarListItem>>(CacheKey(success.Provider.Code), items, TimeSpan.FromMinutes(options.Value.CacheMinutes));
+            cache.Remove(FailureKey(success.Provider.Code));
             cars.AddRange(items);
+        }
+
+        // Błąd pamiętamy tylko przez krótką chwilę, potem znowu pytamy wypożyczalnię
+        if (options.Value.RetryAfterFailureSeconds > 0)
+        {
+            foreach (var failure in result.Skipped)
+            {
+                cache.Set(FailureKey(failure.Provider), failure, TimeSpan.FromSeconds(options.Value.RetryAfterFailureSeconds));
+            }
         }
 
         return new CatalogSnapshot(cars, result.Skipped);
