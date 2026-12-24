@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Broker.Api.Auth;
 using Broker.Api.Data;
+using Broker.Api.Mailing;
 using Broker.Api.Providers.OurCarRental;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -25,6 +26,9 @@ public sealed class BrokerApiFactory(Func<HttpMessageHandler> carRentalHandler) 
     public const string OurBrokerKey = "test-our-broker-key-0001";
 
     private readonly SqliteConnection _connection = OpenConnection();
+
+    /// <summary>Maile wysłane przez Brokera w teście (zamiast prawdziwej wysyłki).</summary>
+    public RecordingBrokerEmailSender Emails { get; } = new();
 
     public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web)
     {
@@ -60,6 +64,7 @@ public sealed class BrokerApiFactory(Func<HttpMessageHandler> carRentalHandler) 
             services.AddDbContext<BrokerDbContext>(options => options.UseSqlite(_connection));
             services.AddHttpClient<OurCarRentalClient>().ConfigurePrimaryHttpMessageHandler(carRentalHandler);
             services.AddHttpClient<OurEmployeeClient>().ConfigurePrimaryHttpMessageHandler(carRentalHandler);
+            services.AddSingleton<IBrokerEmailSender>(Emails);
         });
     }
 
@@ -127,5 +132,32 @@ public sealed class BrokerApiFactory(Func<HttpMessageHandler> carRentalHandler) 
         var connection = new SqliteConnection("DataSource=:memory:");
         connection.Open();
         return connection;
+    }
+}
+
+/// <summary>Zamiast wysyłać maile, zapamiętuje je do sprawdzenia w teście.</summary>
+public sealed class RecordingBrokerEmailSender : IBrokerEmailSender
+{
+    private readonly List<BrokerEmailMessage> _sent = [];
+
+    public IReadOnlyList<BrokerEmailMessage> Sent
+    {
+        get
+        {
+            lock (_sent)
+            {
+                return _sent.ToList();
+            }
+        }
+    }
+
+    public Task SendAsync(BrokerEmailMessage message, CancellationToken cancellationToken)
+    {
+        lock (_sent)
+        {
+            _sent.Add(message);
+        }
+
+        return Task.CompletedTask;
     }
 }

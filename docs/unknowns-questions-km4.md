@@ -11,6 +11,6 @@
 
 1. Czy możemy dostać adres, klucz i Swagger Pana API oraz kontakt do grupy, z którą mamy się połączyć? Po naszej stronie to jedno polecenie konfiguracji, a drugiej grupie damy osobny klucz x-api-key.
 2. Czy testy E2E w Playwright dla trzech funkcji bez logowania są wystarczające? Wynajem, zwrot i panel pracownika mamy pokryte testami integracyjnymi na SQL Server.
-3. Czy cztery maile (potwierdzenie z linkiem, odrzucenie, przyjęcie zgłoszenia zwrotu, potwierdzenie zwrotu z fakturą PDF) spełniają punkt o mailach? Nie robimy tylko maila z linkiem do wyników wyszukiwania.
+3. Czy nasze maile (link do wyników wyszukiwania, potwierdzenie z linkiem, odrzucenie, przyjęcie zgłoszenia zwrotu, potwierdzenie zwrotu z fakturą PDF, przypomnienie o zwrocie) spełniają punkt o mailach?
 
 Zapas, jak będzie czas: jakie obciążenie trzeba pokazać na koniec i czy wystarczy pomiar z Application Insights.

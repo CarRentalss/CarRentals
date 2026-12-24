@@ -21,6 +21,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="$(AspNetPackagesVersion)" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="$(AspNetPackagesVersion)" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.*" />
+    <!-- Mail z linkiem do wyników wyszukiwania (Azure Communication Services, ten sam zasób co Car Rental API) -->
+    <PackageReference Include="Azure.Communication.Email" Version="$(AzureEmailVersion)" />
     <!-- Application Insights przez OpenTelemetry, włączane tylko gdy jest APPLICATIONINSIGHTS_CONNECTION_STRING -->
     <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.*" />
     <!-- SqlClient ciągnie podatną wersję Pkcs (ta sama sprawa co w CarRental.Api), wymuszamy poprawioną -->

@@ -35,6 +35,60 @@ async function fillDriverData() {
 }
 
 describe('CarDetailsPage', () => {
+  it('pokazuje zapisane oferty po wejściu z linku w mailu', async () => {
+    const saved: QuoteResult = {
+      offers: [
+        {
+          quoteId: '11111111-1111-1111-1111-111111111111',
+          provider: 'our',
+          providerName: 'Car Rentals',
+          offerId: 'o-1',
+          carId: '1',
+          carLabel: 'Toyota Corolla 2022',
+          dailyPrice: 150,
+          dailyInsurancePrice: 30,
+          totalPrice: 540,
+          currency: 'PLN',
+          startDate: '2027-01-10',
+          endDate: '2027-01-13',
+          days: 3,
+          expiresAt: '2027-01-01T10:10:00Z',
+        },
+      ],
+      skippedProviders: [],
+    }
+    const fetchMock = mockFetch((url) => {
+      if (url.pathname === '/api/v1/auth/me') return jsonResponse(anonymousMe)
+      if (url.pathname === '/api/v1/cars/our/1') return jsonResponse(car)
+      if (url.pathname === '/api/v1/offers/saved') return jsonResponse(saved)
+      return jsonResponse({ title: 'Nie ma' }, 404)
+    })
+    renderWithRouter(<CarDetailsPage />, {
+      path: '/cars/:provider/:carId',
+      route: '/cars/our/1?wyniki=11111111-1111-1111-1111-111111111111',
+    })
+
+    expect(await screen.findByText(/To wyniki z linku w mailu/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Oferty' })).toBeInTheDocument()
+    const savedCall = fetchMock.mock.calls.find(([input]) => String(input).includes('/api/v1/offers/saved'))
+    expect(String(savedCall?.[0])).toContain('ids=11111111-1111-1111-1111-111111111111')
+  })
+
+  it('pokazuje komunikat, gdy link do wyników wygasł', async () => {
+    mockFetch((url) => {
+      if (url.pathname === '/api/v1/auth/me') return jsonResponse(anonymousMe)
+      if (url.pathname === '/api/v1/cars/our/1') return jsonResponse(car)
+      if (url.pathname === '/api/v1/offers/saved') return jsonResponse({ title: 'Link do wyników wygasł.' }, 410)
+      return jsonResponse({ title: 'Nie ma' }, 404)
+    })
+    renderWithRouter(<CarDetailsPage />, {
+      path: '/cars/:provider/:carId',
+      route: '/cars/our/1?wyniki=11111111-1111-1111-1111-111111111111',
+    })
+
+    expect(await screen.findByText('Link do wyników wygasł. Sprawdź cenę jeszcze raz.')).toBeInTheDocument()
+  })
+
   it('pokazuje zdjęcie auta z podpisem autora i licencji', async () => {
     setup(() => Promise.resolve(jsonResponse({ offers: [], skippedProviders: [] })))
 

@@ -1,6 +1,6 @@
-import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { createQuote, getCar, getProfile } from '../api/broker'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { createQuote, getCar, getProfile, getSavedQuote } from '../api/broker'
 import { ApiError, errorMessage, isAbortError } from '../api/client'
 import type { CarDetails, ProfileResponse, ProviderOffer, QuoteRequest, QuoteResult } from '../api/types'
 import { useApi } from '../api/useApi'
@@ -18,6 +18,9 @@ const CLIENT_TIMEOUT_MS = 20_000
 export function CarDetailsPage() {
   const { provider = '', carId = '' } = useParams()
   const { me, loading: authLoading } = useAuth()
+  // Link z maila z wynikami wyszukiwania: /cars/our/1?wyniki=<id ofert po przecinku>
+  const [searchParams] = useSearchParams()
+  const savedIds = searchParams.get('wyniki')
 
   const carFetcher = useCallback((signal: AbortSignal) => getCar(provider, carId, signal), [provider, carId])
   const car = useApi(carFetcher)
@@ -49,6 +52,7 @@ export function CarDetailsPage() {
               car={car.data}
               profile={profile.data}
               isAuthenticated={me.isAuthenticated}
+              savedIds={savedIds}
             />
           )}
         </>
@@ -102,9 +106,10 @@ interface QuoteSectionProps {
   car: CarDetails
   profile: ProfileResponse | null
   isAuthenticated: boolean
+  savedIds: string | null
 }
 
-function QuoteSection({ car, profile, isAuthenticated }: QuoteSectionProps) {
+function QuoteSection({ car, profile, isAuthenticated, savedIds }: QuoteSectionProps) {
   const [form, setForm] = useState<QuoteForm>(() => ({
     startDate: todayIso(1),
     endDate: todayIso(4),
@@ -112,10 +117,37 @@ function QuoteSection({ car, profile, isAuthenticated }: QuoteSectionProps) {
     licenseYears: profile?.licenseYears != null ? String(profile.licenseYears) : '',
     location: profile?.location ?? car.location ?? '',
   }))
-  const [busy, setBusy] = useState(false)
+  // Przy wejściu z linku w mailu od razu czekamy na zapisane oferty.
+  const [busy, setBusy] = useState(Boolean(savedIds))
   const [result, setResult] = useState<QuoteResult | null>(null)
   const [error, setError] = useState<ApiError | string | null>(null)
   const [localErrors, setLocalErrors] = useState<Partial<Record<keyof QuoteForm, string>>>({})
+
+  const [fromLink, setFromLink] = useState(false)
+
+  // Wejście z linku w mailu: pokazujemy zapisane oferty bez pytania wypożyczalni jeszcze raz.
+  useEffect(() => {
+    if (!savedIds) return
+    const controller = new AbortController()
+    getSavedQuote(savedIds, controller.signal)
+      .then((saved) => {
+        setResult(saved)
+        setFromLink(true)
+        setError(null)
+      })
+      .catch((err: unknown) => {
+        if (isAbortError(err)) return
+        if (err instanceof ApiError && (err.status === 410 || err.status === 404)) {
+          setError('Link do wyników wygasł. Sprawdź cenę jeszcze raz.')
+        } else {
+          setError(err instanceof ApiError ? err : errorMessage(err))
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBusy(false)
+      })
+    return () => controller.abort()
+  }, [savedIds])
 
   const update = (field: keyof QuoteForm) => (value: string) => setForm((f) => ({ ...f, [field]: value }))
 
@@ -163,6 +195,7 @@ function QuoteSection({ car, profile, isAuthenticated }: QuoteSectionProps) {
     setBusy(true)
     setError(null)
     setResult(null)
+    setFromLink(false)
     try {
       setResult(await createQuote(request, controller.signal))
     } catch (err) {
@@ -255,6 +288,9 @@ function QuoteSection({ car, profile, isAuthenticated }: QuoteSectionProps) {
 
       {busy && <Spinner label="Pytamy wypożyczalnie o ceny, to trwa najwyżej 15 sekund…" />}
       {error && <ErrorMessage message={typeof error === 'string' ? error : error.message} />}
+      {result && fromLink && (
+        <p className="muted small">To wyniki z linku w mailu. Są ważne 10 minut od wyszukiwania.</p>
+      )}
       {result && <Offers result={result} profile={profile} isAuthenticated={isAuthenticated} />}
     </section>
   )
