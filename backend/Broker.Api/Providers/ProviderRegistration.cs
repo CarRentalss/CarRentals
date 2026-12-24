@@ -114,6 +114,6 @@ public static class ProviderRegistration
             http.BaseAddress = new Uri(settings.BaseUrl!.TrimEnd('/') + "/");
         }
 
-        http.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);
+        http.Timeout = TimeSpan.FromSeconds(Math.Max(settings.TimeoutSeconds, settings.ActionTimeoutSeconds));
     }
 }

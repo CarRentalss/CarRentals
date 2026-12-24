@@ -26,6 +26,13 @@ export function formatTime(value: string): string {
   return date.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
 }
 
+/** Do kiedy jest ważna oferta: sama godzina, a gdy to nie dziś, data z godziną (prowadzący daje oferty na 10 dni). */
+export function formatExpiry(value: string, now = new Date()): string {
+  const date = parseUtc(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toDateString() === now.toDateString() ? formatTime(value) : formatDateTime(value)
+}
+
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '-'
   const date = parseUtc(value)

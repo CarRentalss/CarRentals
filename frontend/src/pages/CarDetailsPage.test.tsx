@@ -154,7 +154,8 @@ describe('CarDetailsPage', () => {
 
     expect(await screen.findByText('Cena za dzień')).toBeInTheDocument()
     expect(screen.getByText('Ubezpieczenie za dzień')).toBeInTheDocument()
-    expect(screen.getByText(/Ważna do \d{2}:\d{2}/)).toBeInTheDocument()
+    // Oferta z testu jest z innego dnia, więc przy godzinie stoi data
+    expect(screen.getByText(/Ważna do 16\.11\.2026.*\d{2}:\d{2}/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Wynajmij/ })).toBeEnabled()
     expect(screen.getByText(/Wynajem wymaga logowania/)).toBeInTheDocument()
   })

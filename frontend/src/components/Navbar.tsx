@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 
 export function Navbar() {
   const { me, loading, login, devLogin, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+
+  // Panel pracownika ma dwa widoki: /employee/rentals i /employee/offers
+  const inEmployeePanel = useLocation().pathname.startsWith('/employee/')
 
   const linkClass = ({ isActive }: { isActive: boolean }) => (isActive ? 'nav__link nav__link--active' : 'nav__link')
 
@@ -39,7 +42,7 @@ export function Navbar() {
             </NavLink>
           )}
           {me.isAuthenticated && me.isEmployee && (
-            <NavLink to="/employee/rentals" className={linkClass} onClick={close}>
+            <NavLink to="/employee/rentals" className={linkClass({ isActive: inEmployeePanel })} onClick={close}>
               Panel pracownika
             </NavLink>
           )}

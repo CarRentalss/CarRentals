@@ -10,7 +10,7 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { RentForm } from '../components/RentForm'
 import { SkippedNotice } from '../components/SkippedNotice'
 import { Spinner } from '../components/Spinner'
-import { daysLabel, formatDate, formatMoney, formatTime, todayIso } from '../format'
+import { daysLabel, formatDate, formatExpiry, formatMoney, todayIso } from '../format'
 
 // Broker kończy wycenę po 15 s, my czekamy chwilę dłużej na odpowiedź z listą pominiętych.
 const CLIENT_TIMEOUT_MS = 20_000
@@ -223,12 +223,12 @@ function QuoteSection({ car, profile, isAuthenticated, savedIds }: QuoteSectionP
           <h2 id="quote-title">Sprawdź cenę</h2>
           {isAuthenticated ? (
             <p>
-              Dane kierowcy wypełniliśmy z profilu. Możesz je zmienić dla tej wyceny, a puste pola uzupełnimy z profilu.
-              {profile && !profile.isComplete && (
+              {profile && !profile.isComplete ? (
                 <>
-                  {' '}
-                  <Link to="/profile">Uzupełnij profil</Link>, żeby nie wpisywać ich za każdym razem.
+                  <Link to="/profile">Uzupełnij profil</Link>, a wiek, staż i miasto wypełnią się tu same.
                 </>
+              ) : (
+                'Dane kierowcy wypełniliśmy z profilu. Możesz je zmienić dla tej wyceny, a puste pola uzupełnimy z profilu.'
               )}
             </p>
           ) : (
@@ -341,7 +341,7 @@ function Offers({ result, profile, isAuthenticated, fromLink }: OffersProps) {
                 <span className="offer__meta">
                   {formatDate(offer.startDate)} – {formatDate(offer.endDate)}, {daysLabel(offer.days)}
                 </span>
-                <span className="offer__expiry">Ważna do {formatTime(offer.expiresAt)}</span>
+                <span className="offer__expiry">Ważna do {formatExpiry(offer.expiresAt)}</span>
               </div>
               <div className="offer__side">
                 <dl className="offer__prices">

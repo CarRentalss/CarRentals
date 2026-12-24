@@ -788,11 +788,23 @@ select:disabled {
 
 .car-image--empty {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   color: var(--slate);
   font-size: 0.86rem;
-  border: 1px dashed var(--rule-strong);
+}
+
+.car-image__icon {
+  width: 42%;
+  max-width: 180px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
 }
 
 .car-head__figure {

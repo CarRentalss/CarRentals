@@ -114,8 +114,9 @@ public sealed class EmployeeRentalService(
 
         await db.SaveChangesAsync(cancellationToken);
 
-        // Faktura PDF i mail do klienta z potwierdzeniem zwrotu (#82, #107, #108)
-        await SendInvoiceAsync(rental, cancellationToken);
+        // Faktura PDF i mail do klienta z potwierdzeniem zwrotu (#82, #107, #108).
+        // Zwrot jest zapisany, więc faktura powstaje także wtedy, gdy pracownik zamknie stronę.
+        await SendInvoiceAsync(rental, CancellationToken.None);
 
         return new RentalStatusChangedResponse(rental.Id, rental.Status);
     }
@@ -145,7 +146,7 @@ public sealed class EmployeeRentalService(
                 }
             }
 
-            logger.LogInformation("Faktura {InvoiceNumber} do wynajmu {RentalId} zapisana ({InvoiceKey}) i wysłana.",
+            logger.LogInformation("Faktura {InvoiceNumber} do wynajmu {RentalId} zapisana ({InvoiceKey}) i przekazana do wysyłki.",
                 invoice.Number, rental.Id, rental.InvoiceKey);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

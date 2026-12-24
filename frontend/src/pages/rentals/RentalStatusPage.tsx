@@ -68,7 +68,7 @@ export function RentalStatusPage() {
             <dd className="mono">{rental.providerRentalId}</dd>
           </dl>
           {rental.status === 'Pending' && (
-            <Spinner label="Wypożyczalnia sprawdza wniosek. Status odświeża się sam co kilka sekund…" />
+            <Spinner label="Wypożyczalnia sprawdza wniosek. Status odświeża się sam, czasem trwa to kilka minut…" />
           )}
           {rental.status === 'Confirmed' && (
             <div className="alert alert--success" role="status">

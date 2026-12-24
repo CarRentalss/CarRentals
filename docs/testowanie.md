@@ -108,7 +108,7 @@ Faktury w panelu nie widać. Idzie mailem do klienta i leży w Blob Storage. Oso
 
 | Funkcja | Jak sprawdzić ręcznie | Test automatyczny | Czego nie sprawdzi automat |
 |---|---|---|---|
-| Wysyłanie maili | Przejść cały proces i policzyć maile: wyniki, potwierdzenie, przyjęcie zwrotu, faktura. | testy maili z tabel wyżej, na fałszywym nadawcy | Azure Communication Services i dostarczenie |
+| Wysyłanie maili | Przejść cały proces i policzyć maile: wyniki, potwierdzenie, przyjęcie zwrotu, faktura. Azure wpuszcza 10 maili na godzinę, następne dochodzą później. | testy maili z tabel wyżej, na fałszywym nadawcy; `EmailQueueWorkerTests.Deliver_Throttled_WaitsAndSendsAgain` | Azure Communication Services i dostarczenie |
 | Mail okresowy | Wynajem do jutra. O 7:00 UTC przychodzi przypomnienie o zwrocie. Godzinę zmienia `Worker__ReminderHourUtc`. | `ReturnReminderTests.Send_DayBeforeEnd_SendsReminderToCustomer`, `ReturnReminderTests.Schedule_OnlyOncePerDayInConfiguredHour` | samo zadanie w Workerze |
 | Czyszczenie starych danych | W sqldb-broker: `SELECT MIN(ExpiresAtUtc) FROM Quotes`. Nie ma ofert starszych niż dobę. | `QuoteCleanupWorkerTests.DeleteExpiredAsync_QuotesExpiredLongerThanRetention_DeletesOnlyThose`, `QuoteCleanupWorkerTests.DeleteExpiredAsync_QuoteWithRental_DeletesQuoteAndKeepsRentalWithoutQuoteId` | |
 | Kolejka i Worker | Portal, Service Bus, kolejka `rental-requests`. Po wynajmie rośnie liczba wiadomości przychodzących, dead-letter jest pusty. | `RentalQueueTests.CreateRental_WithQueue_Returns202AndSendsMessage`, `RentalQueueTests.CreateRental_QueueDown_StillReturns202`, `RentalConfirmationProcessorTests.ProcessPending_WaitsForDelay` | odbieranie z prawdziwej kolejki (`RentalRequestConsumer` nie ma testu) |

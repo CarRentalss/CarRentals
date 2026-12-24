@@ -22,7 +22,8 @@ Statusy procesu wynajmu: `InProgress` i `WaitingForDecision` to u nas Pending, `
 - Rodzaju ceny nie wpisujemy w konfigurację. Swagger nie mówi, czy `price` jest za dobę, więc adapter ustala to sam przy pierwszej wycenie dłuższej niż dzień i pamięta do restartu.
 - Adresu API, Name i Secret nie ma w repo. Wszystko jest w App Settings Brokera na Azure (lokalnie w User Secrets).
 
-- 24.12.2026 API prowadzącego odpowiadało 500 na każdy wynajem, choć wycena działała. Swagger opisuje `startDate` tylko jako date-time, więc po 500 adapter próbuje jeszcze raz z datą bez strefy (`2027-01-10T00:00:00` zamiast `...Z`). To próba, przyczyny po ich stronie nie znamy.
+- 24.12.2026 API prowadzącego odpowiadało 500 na każdy wynajem, choć wycena działała. Swagger opisuje `startDate` tylko jako date-time, a serwer nie przyjmuje daty ze strefą (`...Z`). Z datą bez strefy (`2027-01-10T00:00:00`) wynajem przechodzi, więc tak ją wysyłamy. Gdyby znowu było 500, adapter próbuje raz ze strefą.
+- 24.12.2026 cały proces przeszedł na Azure: wynajem BMW 320d, potwierdzenie i zwrot. Wypożyczalnia prowadzącego rozpatruje wniosek 1-4 minuty i część wniosków odrzuca, to jej decyzja, a nie błąd Brokera. Akceptację trzeba wysłać w tym czasie, dlatego Broker co 20 s sprawdza czekające wnioski w tle, nawet gdy klient zamknął stronę.
 
 ## Włączenie na Azure
 

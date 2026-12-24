@@ -17,6 +17,9 @@ public sealed class RentalService(
     TimeProvider clock,
     ILogger<RentalService> logger)
 {
+    // Lista wypożyczeń nie może długo czekać na jedną wypożyczalnię, wtedy pokazujemy ostatni znany status
+    private static readonly TimeSpan StatusTimeout = TimeSpan.FromSeconds(10);
+
     public async Task<ServiceResult<RentalResponse>> CreateAsync(CreateRentalRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -61,11 +64,13 @@ public sealed class RentalService(
         var lastName = request.LastName!.Trim();
         var email = request.Email!.Trim();
 
+        // Od tego miejsca zamknięcie karty przez klienta niczego nie przerywa. Inaczej wypożyczalnia miałaby
+        // wynajem, a my byśmy go nie zapisali. Przed zawieszeniem chroni limit czasu klienta HTTP.
         ProviderRental providerRental;
         try
         {
             providerRental = await provider.CreateRentalAsync(
-                new RentalOrder(quote.ProviderOfferId, firstName, lastName, email), cancellationToken);
+                new RentalOrder(quote.ProviderOfferId, firstName, lastName, email), CancellationToken.None);
         }
         catch (ProviderRejectedException ex)
         {
@@ -77,7 +82,7 @@ public sealed class RentalService(
                 _ => ServiceError.Conflict(ex.Message)
             };
         }
-        catch (Exception ex) when (IsProviderFailure(ex, cancellationToken))
+        catch (Exception ex) when (IsProviderFailure(ex, CancellationToken.None))
         {
             logger.LogWarning(ex, "Wypożyczalnia {Provider} nie przyjęła wniosku o wynajem.", provider.Code);
             return ServiceError.Unavailable("Wypożyczalnia nie odpowiada. Spróbuj za chwilę.");
@@ -107,7 +112,7 @@ public sealed class RentalService(
         };
 
         db.Rentals.Add(rental);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(CancellationToken.None);
 
         return ToResponse(rental);
     }
@@ -143,6 +148,24 @@ public sealed class RentalService(
         return ToResponse(rental);
     }
 
+    /// <summary>
+    /// Sprawdza czekające wnioski wszystkich klientów (proces w tle). Starszych niż doba już nie pytamy.
+    /// Zwraca, ile wniosków czekało.
+    /// </summary>
+    public async Task<int> RefreshPendingAsync(CancellationToken cancellationToken)
+    {
+        var since = clock.GetUtcNow().UtcDateTime.AddDays(-1);
+        var pending = await db.Rentals
+            .Include(r => r.Provider)
+            .Where(r => r.Status == RentalStatus.Pending && r.CreatedAtUtc > since)
+            .OrderBy(r => r.CreatedAtUtc)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        await RefreshAsync(pending, cancellationToken);
+        return pending.Count;
+    }
+
     /// <summary>Zgłoszenie zwrotu. Broker wysyła email kierowcy z wniosku, bo wypożyczalnia po nim sprawdza właściciela.</summary>
     public async Task<ServiceResult<RentalResponse>> RequestReturnAsync(Guid rentalId, CancellationToken cancellationToken)
     {
@@ -174,25 +197,37 @@ public sealed class RentalService(
             return ServiceError.Unavailable("Wypożyczalnia jest teraz niedostępna.");
         }
 
+        // Tak samo jak przy wynajmie: zgłoszenia nie przerywamy, gdy klient zamknie kartę
         ProviderRental result;
         try
         {
-            result = await provider.RequestReturnAsync(rental.ProviderRentalId, rental.Email, cancellationToken);
+            result = await provider.RequestReturnAsync(rental.ProviderRentalId, rental.Email, CancellationToken.None);
         }
         catch (ProviderRejectedException ex)
         {
-            return ex.StatusCode == StatusCodes.Status404NotFound
-                ? ServiceError.NotFound("Wypożyczalnia nie zna tego wypożyczenia.")
-                : ServiceError.Conflict(ex.Message);
+            if (ex.StatusCode == StatusCodes.Status404NotFound)
+            {
+                return ServiceError.NotFound("Wypożyczalnia nie zna tego wypożyczenia.");
+            }
+
+            // Wypożyczalnia mogła już przyjąć ten zwrot, a my nie zapisaliśmy odpowiedzi (np. przez limit czasu).
+            // Wtedy bierzemy jej status, bo inaczej klient widziałby aktywny wynajem bez możliwości zwrotu.
+            var actual = await TryGetStatusAsync(provider, rental, CancellationToken.None);
+            if (actual is not { Status: RentalStatus.ReturnRequested or RentalStatus.Completed })
+            {
+                return ServiceError.Conflict(ex.Message);
+            }
+
+            result = actual;
         }
-        catch (Exception ex) when (IsProviderFailure(ex, cancellationToken))
+        catch (Exception ex) when (IsProviderFailure(ex, CancellationToken.None))
         {
             logger.LogWarning(ex, "Wypożyczalnia {Provider} nie przyjęła zgłoszenia zwrotu.", provider.Code);
             return ServiceError.Unavailable("Wypożyczalnia nie odpowiada. Spróbuj za chwilę.");
         }
 
         rental.ApplyStatus(result.Status, null, clock.GetUtcNow().UtcDateTime);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(CancellationToken.None);
         return ToResponse(rental);
     }
 
@@ -248,9 +283,11 @@ public sealed class RentalService(
 
     private async Task<ProviderRental?> TryGetStatusAsync(ICarRentalProvider provider, Rental rental, CancellationToken cancellationToken)
     {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(StatusTimeout);
         try
         {
-            return await provider.GetRentalAsync(rental.ProviderRentalId, cancellationToken);
+            return await provider.GetRentalAsync(rental.ProviderRentalId, limit.Token);
         }
         catch (Exception ex) when (IsProviderFailure(ex, cancellationToken) || ex is ProviderRejectedException)
         {
@@ -260,7 +297,7 @@ public sealed class RentalService(
     }
 
     private static bool IsProviderFailure(Exception ex, CancellationToken cancellationToken) =>
-        (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         && !cancellationToken.IsCancellationRequested;
 
     private static RentalResponse ToResponse(Rental rental) =>

@@ -65,6 +65,9 @@ builder.Services.AddOptions<ProvidersOptions>()
 builder.Services.AddOptions<CatalogOptions>()
     .Bind(builder.Configuration.GetSection(CatalogOptions.SectionName))
     .ValidateDataAnnotations().ValidateOnStart();
+builder.Services.AddOptions<PendingRentalOptions>()
+    .Bind(builder.Configuration.GetSection(PendingRentalOptions.SectionName))
+    .ValidateDataAnnotations().ValidateOnStart();
 builder.Services.AddOptions<QuoteCleanupOptions>()
     .Bind(builder.Configuration.GetSection(QuoteCleanupOptions.SectionName))
     .ValidateDataAnnotations().ValidateOnStart();
@@ -106,7 +109,10 @@ builder.Services.AddOptions<BrokerEmailOptions>()
 var brokerEmail = builder.Configuration.GetSection(BrokerEmailOptions.SectionName).Get<BrokerEmailOptions>() ?? new BrokerEmailOptions();
 if (brokerEmail.IsConfigured)
 {
-    builder.Services.AddSingleton(new Azure.Communication.Email.EmailClient(brokerEmail.ConnectionString));
+    // Bez ponawiania w SDK: przy limicie ACS czekałoby dłużej niż 10 minut, a tyle działa link z maila
+    builder.Services.AddSingleton(new Azure.Communication.Email.EmailClient(
+        brokerEmail.ConnectionString,
+        new Azure.Communication.Email.EmailClientOptions { Retry = { MaxRetries = 0 } }));
     builder.Services.AddSingleton<IBrokerEmailSender, AcsBrokerEmailSender>();
 }
 else
@@ -120,6 +126,7 @@ builder.Services.AddScoped<SearchResultsMailer>();
 builder.Services.AddScoped<RentalService>();
 builder.Services.AddHostedService<QuoteCleanupWorker>();
 builder.Services.AddHostedService<CatalogWarmupWorker>();
+builder.Services.AddHostedService<PendingRentalWorker>();
 
 // ---------- Logowanie i autoryzacja ----------
 var authMode = builder.AddBrokerAuthentication();

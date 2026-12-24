@@ -512,6 +512,7 @@ stages:
                         hosts="$(Pipeline.Workspace)/hosts.txt"
                         : > "$hosts"
                         hasWorker=false
+                        zmiana=false
                         for app in "$(apiAppName)" "$(workerAppName)" "$(brokerAppName)"; do
                           host=$(az webapp show --name "$app" --resource-group "$(resourceGroup)" --query defaultHostName -o tsv 2>/dev/null || true)
                           if [ -z "$host" ]; then
@@ -528,8 +529,13 @@ stages:
                             echo "$app: ustawiam limit czasu startu na 900 s i nagłówki z proxy (HTTPS, HSTS)"
                             az webapp config appsettings set --name "$app" --resource-group "$(resourceGroup)" \
                               --settings WEBSITES_CONTAINER_START_TIME_LIMIT=900 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true -o none
+                            zmiana=true
                           fi
                         done
+
+                        # Nowe ustawienia restartują też serwer wdrożeń (Kudu). Paczka wysłana w trakcie restartu
+                        # rozpakowuje się do pustego folderu i aplikacja zostaje bez plików, więc czekamy.
+                        if [ "$zmiana" = true ]; then echo "Czekam 5 minut na restart aplikacji"; sleep 300; fi
                         echo "##vso[task.setvariable variable=hasWorkerApp]$hasWorker"
 
                         # czekaj.sh <aplikacja>: czeka, aż /health zwróci wersję z tego builda (najwyżej 15 minut)

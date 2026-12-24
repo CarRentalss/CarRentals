@@ -41,6 +41,17 @@ public sealed class QuoteCleanupOptions
     public int RetentionHours { get; set; } = 24;
 }
 
+/// <summary>Sprawdzanie w tle wniosków o wynajem, które czekają na wypożyczalnię.</summary>
+public sealed class PendingRentalOptions
+{
+    public const string SectionName = "Rentals";
+
+    public bool PendingCheckEnabled { get; set; } = true;
+
+    [Range(5, 600)]
+    public int PendingCheckSeconds { get; set; } = 20;
+}
+
 /// <summary>Ustawienia logowania. DevLogin działa tylko w Development i tylko gdy nie ma Entra.</summary>
 public sealed class BrokerAuthOptions
 {

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Net;
 using Azure;
 using Azure.Communication.Email;
@@ -16,7 +17,9 @@ namespace CarRental.Api.Email;
 public sealed record EmailFile(string FileName, string ContentType, byte[] Content);
 
 /// <summary>Jeden mail do klienta: wersja HTML, zwykły tekst i opcjonalny załącznik.</summary>
-public sealed record EmailMessage(string To, string Subject, string Html, string PlainText, EmailFile? Attachment = null);
+/// <remarks>IsCopy: kopia dla wypożyczalni, przy limicie wysyłki wolno ją pominąć.</remarks>
+public sealed record EmailMessage(
+    string To, string Subject, string Html, string PlainText, EmailFile? Attachment = null, bool IsCopy = false);
 
 /// <summary>Wysyłka maili. Na Azure przez Azure Communication Services, lokalnie tylko wpis w logu.</summary>
 public interface IEmailSender
@@ -73,6 +76,25 @@ public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEm
 public sealed class AcsEmailSender(EmailClient client, IOptions<EmailOptions> options, ILogger<AcsEmailSender> logger) : IEmailSender
 {
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SendToAcsAsync(message, cancellationToken);
+        }
+        catch (RequestFailedException ex) when (ex.Status == 429)
+        {
+            throw new EmailThrottledException(RetryAfter(ex), ex);
+        }
+    }
+
+    private static TimeSpan? RetryAfter(RequestFailedException ex) =>
+        ex.GetRawResponse() is { } response
+        && response.Headers.TryGetValue("Retry-After", out var value)
+        && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+            ? TimeSpan.FromSeconds(seconds)
+            : null;
+
+    private async Task SendToAcsAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         // WaitUntil.Started: ACS przyjmuje mail do wysyłki, nie czekamy na doręczenie
         EmailSendOperation operation;
@@ -146,14 +168,15 @@ public sealed class StaffCopyEmailSender(IEmailSender inner, IOptions<EmailOptio
             $"[Kopia dla wypożyczalni] {message.Subject}",
             html,
             $"{note}{Environment.NewLine}{Environment.NewLine}{message.PlainText}",
-            message.Attachment);
+            message.Attachment,
+            IsCopy: true);
     }
 }
 
 public static class EmailServiceCollectionExtensions
 {
     /// <summary>
-    /// Rejestruje IEmailSender: ACS, gdy jest Email:ConnectionString i Email:Sender, inaczej LoggingEmailSender.
+    /// Rejestruje IEmailSender: kolejka do ACS, gdy jest Email:ConnectionString i Email:Sender, inaczej LoggingEmailSender.
     /// Z Email:StaffAddress dochodzi kopia każdego maila dla wypożyczalni.
     /// </summary>
     public static IServiceCollection AddEmailSender(this IServiceCollection services, IConfiguration configuration)
@@ -164,8 +187,16 @@ public static class EmailServiceCollectionExtensions
         var settings = section.Get<EmailOptions>() ?? new EmailOptions();
         if (settings.IsConfigured)
         {
-            services.AddSingleton(_ => new EmailClient(settings.ConnectionString));
+            // Bez ponawiania w SDK: przy limicie czekałoby nawet godzinę. Ponawia EmailQueueWorker, poza żądaniem.
+            services.AddSingleton(_ => new EmailClient(settings.ConnectionString, new EmailClientOptions { Retry = { MaxRetries = 0 } }));
             services.AddSingleton<AcsEmailSender>();
+            services.AddSingleton<EmailQueue>();
+            services.AddSingleton<QueuedEmailSender>();
+            services.AddHostedService(provider => new EmailQueueWorker(
+                provider.GetRequiredService<EmailQueue>(),
+                provider.GetRequiredService<AcsEmailSender>(),
+                TimeProvider.System,
+                provider.GetRequiredService<ILogger<EmailQueueWorker>>()));
         }
         else
         {
@@ -175,7 +206,7 @@ public static class EmailServiceCollectionExtensions
         services.AddSingleton<IEmailSender>(provider =>
         {
             IEmailSender sender = settings.IsConfigured
-                ? provider.GetRequiredService<AcsEmailSender>()
+                ? provider.GetRequiredService<QueuedEmailSender>()
                 : provider.GetRequiredService<LoggingEmailSender>();
 
             return string.IsNullOrWhiteSpace(settings.StaffAddress)

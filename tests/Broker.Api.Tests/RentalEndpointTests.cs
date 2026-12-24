@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Broker.Api.Contracts;
+using Broker.Api.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Broker.Api.Tests;
 
@@ -188,6 +190,23 @@ public sealed class RentalEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RefreshPendingAsync_PageClosed_UpdatesStatusWithoutTheCustomer()
+    {
+        using var client = _factory.CreateBrowserClient();
+        await BrokerApiFactory.LoginAsync(client, "jan");
+        await RentAsync(client);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var rentals = scope.ServiceProvider.GetRequiredService<RentalService>();
+            Assert.Equal(1, await rentals.RefreshPendingAsync(CancellationToken.None));
+            Assert.Equal(0, await rentals.RefreshPendingAsync(CancellationToken.None));
+        }
+
+        Assert.Equal(RentalStatus.Confirmed, _factory.WithDb(db => db.Rentals.Single().Status));
+    }
+
+    [Fact]
     public async Task GetRentals_CarRentalApiDown_KeepsLastKnownStatus()
     {
         using var client = _factory.CreateBrowserClient();
@@ -258,6 +277,45 @@ public sealed class RentalEndpointTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.DoesNotContain(_carRental.Requests, r => r.Path.EndsWith("/return", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("ReturnRequested", RentalStatus.ReturnRequested)]
+    [InlineData("Completed", RentalStatus.Completed)]
+    public async Task PostReturn_CarRentalApiAlreadyHasReturn_TakesItsStatus(string statusInApi, RentalStatus expected)
+    {
+        // Poprzednie zgłoszenie doszło do wypożyczalni, ale odpowiedź do nas nie wróciła
+        using var client = _factory.CreateBrowserClient();
+        await BrokerApiFactory.LoginAsync(client, "jan");
+        var created = await RentAsync(client);
+        using var refreshed = await client.GetAsync($"/api/v1/rentals/{created.RentalId}");
+        _carRental.Responder = request => request.Method == HttpMethod.Post
+            ? FakeCarRentalHandler.Json(HttpStatusCode.Conflict, new { title = "Zwrot został już zgłoszony.", status = 409 })
+            : FakeCarRentalHandler.Json(HttpStatusCode.OK, new { rentalId = _carRental.RentalId, status = statusInApi });
+
+        using var response = await client.PostAsync($"/api/v1/rentals/{created.RentalId}/return", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var rental = await response.Content.ReadFromJsonAsync<RentalResponse>(BrokerApiFactory.Json);
+        Assert.Equal(expected, rental!.Status);
+        Assert.Equal(expected, _factory.WithDb(db => db.Rentals.Single().Status));
+    }
+
+    [Fact]
+    public async Task PostReturn_CarRentalApiRefusesActiveRental_Returns409WithItsMessage()
+    {
+        using var client = _factory.CreateBrowserClient();
+        await BrokerApiFactory.LoginAsync(client, "jan");
+        var created = await RentAsync(client);
+        using var refreshed = await client.GetAsync($"/api/v1/rentals/{created.RentalId}");
+        _carRental.Responder = request => request.Method == HttpMethod.Post
+            ? FakeCarRentalHandler.Json(HttpStatusCode.Conflict, new { title = "Nie można zgłosić zwrotu.", status = 409 })
+            : FakeCarRentalHandler.Json(HttpStatusCode.OK, new { rentalId = _carRental.RentalId, status = "Confirmed" });
+
+        using var response = await client.PostAsync($"/api/v1/rentals/{created.RentalId}/return", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(RentalStatus.Confirmed, _factory.WithDb(db => db.Rentals.Single().Status));
     }
 
     [Fact]
