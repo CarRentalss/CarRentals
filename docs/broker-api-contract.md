@@ -31,6 +31,7 @@ Kod kontraktów: `backend/Broker.Api/Contracts/*.cs`. Swagger Brokera: `http://l
 | `GET /api/v1/cars/makes` | anonim | marki i modele (landing page) |
 | `GET /api/v1/cars/{provider}/{carId}` | anonim | szczegóły auta |
 | `POST /api/v1/offers` | anonim albo zalogowany | wycena (oferty od wypożyczalni) |
+| `GET /api/v1/offers/saved?ids=` | anonim | zapisane oferty z linku w mailu, ważne 10 minut |
 | `POST /api/v1/rentals` | zalogowany | wynajem z oferty ("Wynajmij") |
 | `GET /api/v1/rentals` | zalogowany | moje wypożyczenia |
 | `GET /api/v1/rentals/{rentalId}` | zalogowany, tylko własne | status wypożyczenia |
@@ -185,6 +186,16 @@ Broker pyta wypożyczalnię auta, a od KM3 równolegle także pozostałe włącz
 Brak ofert to dalej `200`, tylko `offers: []` (front pokazuje "Brak ofert" i ewentualnie powody z `skippedProviders`, np. `reason: "Rejected", message: "Samochód jest zajęty w wybranym terminie."`).
 
 Błędy: `400` (walidacja, brak `X-CSRF`), `404` (nieznana albo wyłączona wypożyczalnia).
+
+Zalogowany dostaje też mail z linkiem do tych ofert (`/cars/our/1?wyniki=<quoteId,quoteId>`).
+
+### GET /api/v1/offers/saved?ids=<quoteId,quoteId>
+
+Oferty z linku w mailu, bez pytania wypożyczalni jeszcze raz. Działa bez logowania, bo identyfikatory są losowe, a w odpowiedzi nie ma danych osobowych. `ids` to od 1 do 10 identyfikatorów po przecinku.
+
+200: taki sam JSON jak przy `POST /api/v1/offers`, tylko z ofertami, które są jeszcze ważne.
+
+Błędy: `400` (zły format `ids`), `404` (nie ma takich ofert), `410` (wszystkie wygasły, trzeba sprawdzić cenę jeszcze raz).
 
 ---
 
@@ -484,7 +495,7 @@ Rola `Employee`. `200` z plikiem (`Content-Type` jak w Car Rental API, `Content-
 |---|---|---|
 | `ConnectionStrings__BrokerDb` | `Server=...;Database=BrokerDb;...` | Broker DB |
 | `Database__ApplyMigrationsOnStartup` | `false` w chmurze | migracje robi pipeline (bundle) |
-| `Providers__SearchTimeoutSeconds` | `15` | limit na całe odpytywanie wypożyczalni |
+| `Providers__SearchTimeoutSeconds` | `14` | limit na całe odpytywanie wypożyczalni, sekunda zostaje na resztę, żeby odpowiedź zmieściła się w 15 s |
 | `Providers__Our__BaseUrl` | `https://app-carrentals-api.azurewebsites.net` | nasze Car Rental API |
 | `Providers__Our__ApiKey` | (sekret) | klucz `OurBroker` z Car Rental API |
 | `Providers__Our__TimeoutSeconds` | `15` | limit pojedynczego wywołania HttpClient |

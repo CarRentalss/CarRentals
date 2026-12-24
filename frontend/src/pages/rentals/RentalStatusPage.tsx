@@ -1,18 +1,36 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getMyRental } from '../../api/broker'
+import { getMyRental, requestReturn } from '../../api/broker'
+import { errorMessage } from '../../api/client'
 import { usePolledApi } from '../../api/usePolledApi'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { LoginAgain } from '../../components/LoginAgain'
 import { Spinner } from '../../components/Spinner'
-import { CUSTOMER_STATUS_LABELS, formatDate, formatMoney } from '../../format'
+import { CUSTOMER_STATUS_LABELS, formatDate, formatMoney, returnMessage } from '../../format'
 import { POLL_INTERVAL_MS, isPending } from './rentalPolling'
 
 // Ekran po złożeniu wniosku. Wypożyczalnia potwierdza go w tle, więc póki jest Pending, pytamy co 3 s.
 export function RentalStatusPage() {
   const { rentalId = '' } = useParams()
   const fetcher = useCallback((signal: AbortSignal) => getMyRental(rentalId, signal), [rentalId])
-  const { data: rental, loading, error, errorStatus, reload } = usePolledApi(fetcher, POLL_INTERVAL_MS, isPending)
+  const { data: rental, loading, error, errorStatus, reload, setData } = usePolledApi(fetcher, POLL_INTERVAL_MS, isPending)
+  const [returning, setReturning] = useState(false)
+  const [returnError, setReturnError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  async function onReturn() {
+    setReturning(true)
+    setReturnError(null)
+    try {
+      const updated = await requestReturn(rentalId)
+      setData(updated)
+      setMessage(returnMessage(updated.carLabel, updated.status))
+    } catch (err) {
+      setReturnError(errorMessage(err))
+    } finally {
+      setReturning(false)
+    }
+  }
 
   return (
     <>
@@ -62,7 +80,18 @@ export function RentalStatusPage() {
               Wypożyczalnia odrzuciła wniosek.{rental.reason && <> Powód: {rental.reason}</>}
             </div>
           )}
+          {message && (
+            <div className="alert alert--success" role="status">
+              {message}
+            </div>
+          )}
+          <ErrorMessage message={returnError} />
           <div className="actions">
+            {rental.canRequestReturn && (
+              <button type="button" className="btn btn--primary" disabled={returning} onClick={() => void onReturn()}>
+                {returning ? 'Zgłaszamy…' : 'Zgłoś zwrot'}
+              </button>
+            )}
             <Link to="/rentals" className="btn btn--quiet">
               Przejdź do moich wypożyczeń
             </Link>

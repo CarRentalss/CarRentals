@@ -77,6 +77,13 @@ export const STATUS_LABELS: Record<RentalStatus, string> = {
   Completed: 'Zakończone',
 }
 
+/** Komunikat po zgłoszeniu zwrotu. Część wypożyczalni kończy wynajem od razu, bez odbioru przez pracownika. */
+export function returnMessage(carLabel: string, status: RentalStatus): string {
+  return status === 'Completed'
+    ? `Zwrot przyjęty: ${carLabel}. Wypożyczalnia od razu zakończyła wynajem.`
+    : `Zgłosiliśmy zwrot: ${carLabel}. Pracownik wypożyczalni potwierdzi odbiór auta.`
+}
+
 /** Statusy z punktu widzenia klienta (Moje wypożyczenia). */
 export const CUSTOMER_STATUS_LABELS: Record<RentalStatus, string> = {
   Pending: 'Czeka na potwierdzenie',

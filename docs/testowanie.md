@@ -60,7 +60,7 @@ Testy po zalogowaniu chodzą na mocku Brokera, bo nie trzymamy haseł w pipeline
 | Moje wypożyczenia ze wszystkich firm | Moje wypożyczenia. Są bieżące i stare wynajmy z nazwą firmy, terminem, kwotą i statusem, najnowsze na górze. | `klient-wypozyczenia.spec.ts` "lista ma bieżące i historyczne wypożyczenia ze wszystkich firm, od najnowszego"; `klient-wynajem.spec.ts` "wynajem u innej wypożyczalni jest na tej samej liście i też można go oddać"; `klient-wypozyczenia.spec.ts` "klient bez wypożyczeń widzi zachętę do wyszukania auta"; `RentalEndpointTests.GetRentals_OtherUser_SeesOnlyOwnRentals` | |
 | Szczegóły wypożyczenia | Na liście kliknąć Szczegóły. Jest auto, firma, termin, kwota, status i numer. | `klient-wypozyczenia.spec.ts` "szczegóły wypożyczenia pokazują wypożyczalnię, termin, kwotę i numer", "cudze albo nieistniejące wypożyczenie daje komunikat, a nie dane" | |
 | Zgłoszenie zwrotu z listy | Moje wypożyczenia, Zgłoś zwrot przy wynajmie "Potwierdzone". Status zmienia się na "Zwrot zgłoszony", przychodzi mail. | `klient-wypozyczenia.spec.ts` "zwrot można zgłosić tylko dla aktywnego wypożyczenia i zmienia on status"; `RentalEndpointTests.PostReturn_ConfirmedRental_SendsCustomerEmailAndReturnsReturnRequested`; `RentalsEndpointTests.RequestReturn_ConfirmedRental_SendsReturnRequestedEmail` | dostarczenie maila |
-| Zgłoszenie zwrotu na stronie szczegółów | BRAK. Opis projektu chce przycisku na stronie szczegółów, a jest tylko na liście. | `klient-wypozyczenia.spec.ts` "zwrot można zgłosić na stronie szczegółów wypożyczenia" (oznaczony `test.fail`, czeka na poprawkę) | |
+| Zgłoszenie zwrotu na stronie szczegółów | Moje wypożyczenia, Szczegóły, Zgłoś zwrot. Status na tej samej stronie zmienia się na "Zwrot zgłoszony", a przycisk znika. | `klient-wypozyczenia.spec.ts` "zwrot można zgłosić na stronie szczegółów wypożyczenia" | |
 | Faktura mailem po zwrocie | Po potwierdzeniu zwrotu przez pracownika w skrzynce jest mail z PDF. Otworzyć i porównać kwotę. | `EmployeeEndpointTests.ConfirmReturn_SendsReturnEmailToCustomer`; `InvoicePdfTests.Create_ReturnsPdfWithInvoiceLines`, `InvoicePdfTests.From_NetAndVatAddUpToTotal` | wygląd faktury |
 | Wylogowanie | Wyloguj. Moje wypożyczenia pokazują "Wymagane logowanie". | `klient-wypozyczenia.spec.ts` "wylogowanie zamyka dostęp do wypożyczeń w przeglądarce i w API"; `BrokerEndpointTests.PostLogout_LoggedIn_ClearsSession` | sesja w samym Microsoft zostaje, tak jest zaplanowane |
 | Koniec sesji w trakcie pracy | Zalogować się, usunąć ciasteczko w narzędziach przeglądarki, wejść w Moje wypożyczenia. Jest przycisk "Zaloguj się ponownie". | `klient-wypozyczenia.spec.ts` "po wygaśnięciu sesji strona prosi o ponowne logowanie", "po wygaśnięciu sesji komunikat jest po polsku" (oznaczony `test.fail`, znany błąd) | |
@@ -83,7 +83,7 @@ Testy po zalogowaniu chodzą na mocku Brokera, bo nie trzymamy haseł w pipeline
 | Pobranie załącznika | W zakończonym wynajmie Pobierz załącznik. Plik jest taki sam jak wysłany. | `pracownik.spec.ts` "potwierdzenie zwrotu z notatką i zdjęciem kończy wypożyczenie", "zakończone wypożyczenie pokazuje notatkę, kto odebrał auto, i załącznik"; `EmployeeEndpointTests.ConfirmReturn_WithBlobStorage_FileInContainerAndDownloadOnlyForEmployee` | plik w prawdziwym Blob Storage |
 | Cały proces na dwóch kontach | Klient wynajmuje i zgłasza zwrot, pracownik potwierdza, klient odświeża listę i widzi "Zakończone". | `pelny-proces.spec.ts` "klient wynajmuje i zgłasza zwrot, pracownik potwierdza, klient widzi zakończenie"; `RentalFlowScenarioTests.Scenario_ReturnRequestToConfirmedByEmployee_CompletesRentalWithAttachment` | proces na Azure, bo wymaga dwóch kont |
 | Kopie maili dla wypożyczalni | Gdy jest ustawione `Email__StaffAddress`, po wynajmie i zwrocie na skrzynce firmy jest kopia maila. | `StaffCopyEmailSenderTests.Send_WithStaffAddress_SendsCustomerMailAndCopy` | dostarczenie maila |
-| Zapytania i oferty wystawione przez naszą firmę | DO UZUPELNIENIA | DO UZUPELNIENIA | DO UZUPELNIENIA |
+| Zapytania i oferty wystawione przez naszą firmę | Panel pracownika, Zapytania i oferty. Jest auto, broker, wiek i staż kierowcy, termin, cena i stan. Wycenić auto na drugim koncie, oferta pojawia się na górze jako "Ważna". Po wynajmie ma link do wynajmu. | `pracownik-oferty.spec.ts` "z panelu przechodzimy do ofert, lista ma zapytanie, cenę i stan", "wycena i wynajem klienta od razu widać w ofertach, z linkiem do wynajmu"; `EmployeeOffersTests.List_FilterByState_SplitsActiveExpiredAndRented`; `CarRentalIntegrationTests.GetEmployeeOffers_AfterQuoteInBroker_ReturnsInquiryWithOffer` | zapytania z prawdziwego API innej grupy |
 
 Faktury w panelu nie widać. Idzie mailem do klienta i leży w Blob Storage. Osobnego ekranu z podsumowaniem też nie ma, bo opis projektu go nie wymaga.
 
@@ -137,7 +137,7 @@ Faktury w panelu nie widać. Idzie mailem do klienta i leży w Blob Storage. Oso
 | Skan bezpieczeństwa paczek | Log kroków "Skan bezpieczeństwa paczek npm" i "Skan bezpieczeństwa paczek NuGet". | te same kroki, podatność zatrzymuje build | |
 | Pokrycie testami, próg 40% | Zakładka Code Coverage w przebiegu. | krok "Próg pokrycia" | |
 | Testy w przeglądarce | Zakładka Tests, "Testy E2E (mock)" i "Testy E2E (dev)". Raport ze zrzutami jest w artefaktach. | zadanie TestE2E i etap E2E | na dev testy z logowaniem są pomijane |
-| Wdrożenie z aktualizacją bazy | Merge do main. Etap Deploy ma kroki migracji obu baz i wdrożenia trzech aplikacji. | krok "Smoke test /health" | |
+| Wdrożenie z aktualizacją bazy | Merge do main. Etap Deploy ma kroki migracji obu baz i wdrożenia trzech aplikacji. | kroki "Czekamy na ..." i "Smoke test listy aut" | |
 | Wersje | Numer builda, stopka strony i `/health` mają ten sam numer. | Skrypt wypisuje wersje obu usług | porównanie z numerem builda |
 | Reguły gałęzi i PR z recenzją | GitHub, Settings, Rules. Push prosto na main jest odrzucany. | brak testu | całość, opis w [github-ruleset.md](github-ruleset.md) |
 | Tablica, sprinty, zestaw testów | ADO Boards i Test Plans. Przypadki są w [ado/test-cases.md](ado/test-cases.md). | brak testu | całość |
@@ -146,7 +146,6 @@ Faktury w panelu nie widać. Idzie mailem do klienta i leży w Blob Storage. Oso
 
 Nie ma w kodzie:
 
-- przycisku zwrotu na stronie szczegółów wypożyczenia (jest tylko na liście),
 - połączenia z API innej grupy (kod jest gotowy, brakuje adresu i klucza),
 - niższej ceny przy wcześniejszym zwrocie. Faktura ma zawsze pełną kwotę z oferty, a w README jest dopiero nasza propozycja rozliczenia,
 - nagłówków i treści żądań w audycie Brokera (w Car Rental API są).

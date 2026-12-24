@@ -60,14 +60,16 @@ test.describe('Klient: moje wypożyczenia', () => {
     await expect(page.locator('dt:text-is("Numer u wypożyczalni") + dd')).toHaveText(/^[0-9a-f-]{36}$/)
   })
 
-  // Znany brak: wymagania mówią o zwrocie na stronie szczegółów, a przycisk jest tylko na liście.
-  // test.fail pilnuje, żeby po dodaniu przycisku zamienić to na zwykły test.
-  test.fail('zwrot można zgłosić na stronie szczegółów wypożyczenia', async ({ page }) => {
+  test('zwrot można zgłosić na stronie szczegółów wypożyczenia', async ({ page }) => {
     await login(page, 'klient', { returnUrl: '/rentals' })
     await rentalOf(page, 'Toyota Corolla 2022').getByRole('link', { name: 'Szczegóły' }).click()
     await expect(page.getByRole('heading', { name: 'Toyota Corolla 2022' })).toBeVisible()
 
-    await expect(page.getByRole('button', { name: /Zgłoś zwrot/ })).toBeVisible({ timeout: 3000 })
+    await page.getByRole('button', { name: 'Zgłoś zwrot' }).click()
+
+    await expect(page.getByText('Zgłosiliśmy zwrot: Toyota Corolla 2022.')).toBeVisible()
+    await expect(page.getByText('Zwrot zgłoszony', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Zgłoś zwrot' })).toHaveCount(0)
   })
 
   test('cudze albo nieistniejące wypożyczenie daje komunikat, a nie dane', async ({ page }) => {
@@ -95,16 +97,14 @@ test.describe('Klient: moje wypożyczenia', () => {
     await expect(page).toHaveURL(/\/api\/v1\/auth\/login\?returnUrl=%2Frentals/)
   })
 
-  // Znany błąd: Broker daje przy 401 tytuł "Unauthorized", a front pokazuje go bez tłumaczenia.
-  // Po poprawce ten test przestanie się wywracać i trzeba zdjąć z niego test.fail.
-  test.fail('po wygaśnięciu sesji komunikat jest po polsku', async ({ page, context }) => {
+  test('po wygaśnięciu sesji komunikat jest po polsku', async ({ page, context }) => {
     await login(page, 'klient')
     await expect(page.getByRole('link', { name: 'Moje wypożyczenia' })).toBeVisible()
 
     await context.clearCookies()
     await page.getByRole('link', { name: 'Moje wypożyczenia' }).click()
 
-    await expect(page.getByRole('alert')).toContainText('zalogować', { timeout: 3000 })
+    await expect(page.getByRole('alert')).toContainText('Musisz się zalogować.')
   })
 
   test('wylogowanie zamyka dostęp do wypożyczeń w przeglądarce i w API', async ({ page }) => {

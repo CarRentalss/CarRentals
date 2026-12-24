@@ -241,7 +241,15 @@ export function createQuote(session, body) {
       continue
     }
     const offer = makeOffer(world, car, { age, licenseYears, startDate, endDate })
-    quotes.set(offer.quoteId, { offer, world, owner: session?.account.oid ?? null, createdAt: now(world), used: false })
+    quotes.set(offer.quoteId, {
+      offer,
+      world,
+      owner: session?.account.oid ?? null,
+      createdAt: now(world),
+      used: false,
+      inquiry: { brokerName: 'OurBroker', driverAge: age, licenseYears },
+      companyRentalId: null,
+    })
     offers.push(offer)
   }
 
@@ -335,6 +343,7 @@ export function createRental(session, body) {
   quote.used = true
   const customer = { firstName: body.firstName, lastName: body.lastName, email: body.email }
   const rental = addRental(world, { car, customer, status: 'Pending', owner: account.oid, ...offer })
+  quote.companyRentalId = rental.providerRentalId
   return toRentalResponse(rental)
 }
 
@@ -465,6 +474,39 @@ export function listEmployeeRentals({ world }, status) {
     }))
 }
 
+const OFFER_STATES = ['Active', 'Expired', 'Rented']
+
+/** Zapytania i oferty naszej wypożyczalni, od najnowszej (EmployeeOfferService). */
+export function listEmployeeOffers({ world }, { state, page = 1, pageSize = 20 }) {
+  if (state && !OFFER_STATES.includes(state)) throw invalid('state', `The value '${state}' is not valid.`)
+  const stateOf = (quote) => (quote.used ? 'Rented' : isExpired(quote) ? 'Expired' : 'Active')
+  const found = [...quotes.values()]
+    .filter((q) => q.world === world && q.offer.provider === OUR.provider)
+    .filter((q) => !state || stateOf(q) === state)
+    .sort((a, b) => b.createdAt - a.createdAt)
+  const items = found.slice((page - 1) * pageSize, page * pageSize).map((q) => {
+    const car = findCar(OUR.provider, q.offer.carId)
+    return {
+      offerId: q.offer.offerId,
+      carId: Number(car.carId),
+      car: `${car.make} ${car.model} (${car.year})`,
+      ...q.inquiry,
+      location: car.location,
+      startDate: q.offer.startDate,
+      endDate: q.offer.endDate,
+      dailyPrice: q.offer.dailyPrice,
+      dailyInsurancePrice: q.offer.dailyInsurancePrice,
+      totalPrice: q.offer.totalPrice,
+      currency: q.offer.currency,
+      createdAt: iso(q.createdAt),
+      expiresAt: q.offer.expiresAt,
+      state: stateOf(q),
+      rentalId: q.companyRentalId,
+    }
+  })
+  return { items, page, pageSize, totalCount: found.length, totalPages: Math.ceil(found.length / pageSize), skippedProviders: [] }
+}
+
 function findCompanyRental({ world }, rentalId) {
   processPending(world)
   const rental = world.companyRentals.find((r) => r.rentalId === rentalId)
@@ -490,7 +532,12 @@ export function confirmReturn(session, rentalId, note, file) {
   if (!file) throw invalid('file', 'Dodaj plik.')
   const rental = findCompanyRental(session, rentalId)
   if (rental.status !== 'ReturnRequested')
-    throw new MockError(409, `Zwrot można potwierdzić tylko po zgłoszeniu zwrotu. Obecny status: ${rental.status}.`)
+    throw new MockError(
+      409,
+      rental.status === 'Completed'
+        ? 'Ten zwrot jest już potwierdzony. Odśwież stronę, żeby zobaczyć szczegóły.'
+        : 'Zwrot można potwierdzić dopiero po tym, jak klient go zgłosi.',
+    )
 
   if (file.data.length === 0) throw invalid('file', 'Plik jest pusty.')
   if (file.data.length > MAX_FILE_BYTES) throw invalid('file', 'Plik może mieć najwyżej 10 MB.')
@@ -554,4 +601,21 @@ function seed(world) {
   addRental(world, { ...ewa, car: findCar('our', 12), ...term(5, 7), status: 'Pending', totalPrice: 260, brokerName: 'OtherGroupBroker' })
   // Ten wniosek czeka do końca testu, żeby w panelu zawsze był ktoś ze statusem Pending
   world.companyRentals.at(-1).stuck = true
+
+  // Zapytania brokera innej grupy sprzed godziny i starsze, więc oferty już wygasły
+  for (let i = 0; i < 21; i++) {
+    const car = findCar('our', (i % 12) + 1)
+    const createdAt = now(world) - (60 + i * 30) * 60_000
+    const offer = makeOffer(world, car, { age: 24 + i, licenseYears: 4, startDate: day(world, 10 + i), endDate: day(world, 12 + i) })
+    offer.expiresAt = iso(createdAt + OFFER_MS)
+    quotes.set(offer.quoteId, {
+      offer,
+      world,
+      owner: null,
+      createdAt,
+      used: false,
+      inquiry: { brokerName: 'OtherGroupBroker', driverAge: 24 + i, licenseYears: 4 },
+      companyRentalId: null,
+    })
+  }
 }

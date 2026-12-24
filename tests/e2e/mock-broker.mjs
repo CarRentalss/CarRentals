@@ -212,6 +212,16 @@ const routes = [
   ],
   [
     'GET',
+    /^\/employee\/offers$/,
+    'pracownik',
+    ({ res, session, url }) => {
+      const query = url.searchParams
+      const [page, pageSize] = [Number(query.get('page') ?? 1), Number(query.get('pageSize') ?? 20)]
+      return json(res, 200, state.listEmployeeOffers(session, { state: query.get('state'), page, pageSize }))
+    },
+  ],
+  [
+    'GET',
     new RegExp(`^/employee/rentals/${guid}$`),
     'pracownik',
     ({ res, session, params }) => json(res, 200, state.getEmployeeRental(session, params[0])),

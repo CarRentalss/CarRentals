@@ -397,6 +397,7 @@ $protected = @(
     @('klient', 'POST', '/api/v1/rentals', $json),
     @('klient', 'POST', "/api/v1/rentals/$randomId/return", $json),
     @('pracownik', 'GET', '/api/v1/employee/rentals', ''),
+    @('pracownik', 'GET', '/api/v1/employee/offers', ''),
     @('pracownik', 'GET', "/api/v1/employee/rentals/$randomId", ''),
     @('pracownik', 'GET', "/api/v1/employee/rentals/$randomId/attachment", '')
 )

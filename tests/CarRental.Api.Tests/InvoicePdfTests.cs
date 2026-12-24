@@ -130,7 +130,7 @@ public class InvoicePdfTests
     }
 
     [Theory]
-    [InlineData(null, "zakładce Moje wynajmy")]
+    [InlineData(null, "zakładce Moje wypożyczenia")]
     [InlineData("https://example.com/rentals", "https://example.com/rentals")]
     public void RentalConfirmed_LinksToRentalsPageWhenUrlIsSet(string? rentalsUrl, string expected)
     {

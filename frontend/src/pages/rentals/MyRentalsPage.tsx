@@ -7,7 +7,7 @@ import { usePolledApi } from '../../api/usePolledApi'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { LoginAgain } from '../../components/LoginAgain'
 import { Spinner } from '../../components/Spinner'
-import { CUSTOMER_STATUS_LABELS, formatDate, formatDateTime, formatMoney } from '../../format'
+import { CUSTOMER_STATUS_LABELS, formatDate, formatDateTime, formatMoney, returnMessage } from '../../format'
 import { POLL_INTERVAL_MS, anyPending } from './rentalPolling'
 
 export function MyRentalsPage() {
@@ -24,7 +24,7 @@ export function MyRentalsPage() {
     try {
       const updated = await requestReturn(rental.rentalId)
       setData((data ?? []).map((r) => (r.rentalId === updated.rentalId ? updated : r)))
-      setMessage(`Zgłosiliśmy zwrot: ${updated.carLabel}. Pracownik wypożyczalni potwierdzi odbiór auta.`)
+      setMessage(returnMessage(updated.carLabel, updated.status))
     } catch (err) {
       setActionError(errorMessage(err))
     } finally {

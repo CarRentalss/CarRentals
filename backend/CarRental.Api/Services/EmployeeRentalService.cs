@@ -87,7 +87,9 @@ public sealed class EmployeeRentalService(
 
         if (!rental.CanConfirmReturn)
         {
-            return ServiceError.Conflict($"Zwrot można potwierdzić tylko po zgłoszeniu zwrotu. Obecny status: {rental.Status}.");
+            return ServiceError.Conflict(rental.Status == RentalStatus.Completed
+                ? "Ten zwrot jest już potwierdzony. Odśwież stronę, żeby zobaczyć szczegóły."
+                : "Zwrot można potwierdzić dopiero po tym, jak klient go zgłosi.");
         }
 
         var validation = await AttachmentValidator.ValidateAsync(file, cancellationToken);

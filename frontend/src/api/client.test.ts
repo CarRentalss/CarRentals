@@ -41,6 +41,14 @@ describe('client', () => {
     }
   })
 
+  it('angielski tytuł statusu z ASP.NET zamienia na polski tekst', async () => {
+    mockFetch(() => jsonResponse({ title: 'Unauthorized', status: 401 }, 401, 'application/problem+json'))
+    await expect(api.get('/api/v1/rentals')).rejects.toThrow('Musisz się zalogować.')
+
+    mockFetch(() => jsonResponse({ title: 'Samochód jest zajęty w wybranym terminie.', status: 409 }, 409, 'application/problem+json'))
+    await expect(api.get('/api/v1/rentals')).rejects.toThrow('Samochód jest zajęty w wybranym terminie.')
+  })
+
   it('nie ustawia Content-Type dla FormData (boundary ustawia przeglądarka)', async () => {
     const fetchMock = mockFetch(() => jsonResponse({ rentalId: '1', status: 'Completed' }))
     const form = new FormData()

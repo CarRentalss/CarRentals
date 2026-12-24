@@ -1996,7 +1996,54 @@
           ]
         },
         {
-          "name": "3. Szczegóły wynajmu",
+          "name": "3. Zapytania i oferty naszej firmy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{brokerUrl}}/api/v1/employee/offers?state=Rented&page=1&pageSize=20",
+              "host": [
+                "{{brokerUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employee",
+                "offers"
+              ],
+              "query": [
+                {
+                  "key": "state",
+                  "value": "Rented"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test(\"jest oferta, z której powstał wynajem klienta\", () => pm.expect(page.items.map(o => o.rentalId)).to.include(pm.collectionVariables.get(\"providerRentalId\")));",
+                  "pm.test(\"tylko stan Rented\", () => page.items.forEach(o => pm.expect(o.state).to.eql(\"Rented\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Szczegóły wynajmu",
           "request": {
             "method": "GET",
             "header": [],
@@ -2033,7 +2080,7 @@
           ]
         },
         {
-          "name": "4. Potwierdzenie zwrotu (notatka + PDF)",
+          "name": "5. Potwierdzenie zwrotu (notatka + PDF)",
           "request": {
             "method": "POST",
             "header": [
@@ -2080,7 +2127,7 @@
           ]
         },
         {
-          "name": "5. Załącznik",
+          "name": "6. Załącznik",
           "request": {
             "method": "GET",
             "header": [],
@@ -2113,7 +2160,7 @@
           ]
         },
         {
-          "name": "6. Wylogowanie",
+          "name": "7. Wylogowanie",
           "request": {
             "method": "POST",
             "header": [

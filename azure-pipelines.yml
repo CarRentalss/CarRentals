@@ -525,9 +525,9 @@ stages:
                           limit=$(az webapp config appsettings list --name "$app" --resource-group "$(resourceGroup)" \
                             --query "[?name=='WEBSITES_CONTAINER_START_TIME_LIMIT'].value | [0]" -o tsv)
                           if [ "$limit" != "900" ]; then
-                            echo "$app: ustawiam limit czasu startu na 900 s"
+                            echo "$app: ustawiam limit czasu startu na 900 s i nagłówki z proxy (HTTPS, HSTS)"
                             az webapp config appsettings set --name "$app" --resource-group "$(resourceGroup)" \
-                              --settings WEBSITES_CONTAINER_START_TIME_LIMIT=900 -o none
+                              --settings WEBSITES_CONTAINER_START_TIME_LIMIT=900 ASPNETCORE_FORWARDEDHEADERS_ENABLED=true -o none
                           fi
                         done
                         echo "##vso[task.setvariable variable=hasWorkerApp]$hasWorker"

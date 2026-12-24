@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { acceptCookies, askForPriceFromProfile, login, moveClock, offerFrom, onlyOnMock } from './helpers'
+import { acceptCookies, askForPriceFromProfile, inDays, login, moveClock, offerFrom, onlyOnMock } from './helpers'
 
 /** Wycenia auto i zwraca taki adres, jaki Broker wkłada do maila (SearchResultsMailer.BuildLink). */
 async function linkFromMail(page: Page): Promise<string> {
@@ -33,6 +33,22 @@ test.describe('Klient: link do wyników z maila', () => {
     await expect(other.locator('.offer__total')).toHaveText(['510,00 zł', '540,00 zł'])
     expect(quoted).toBe(false)
     await phone.close()
+  })
+
+  test('po wejściu z linku formularz ma ten sam termin, a logowanie wraca do tych samych ofert', async ({ page, context }) => {
+    const link = await linkFromMail(page)
+    await context.clearCookies()
+    await page.goto(link)
+    await expect(offerFrom(page, 'Car Rentals')).toBeVisible()
+    const form = page.getByRole('form', { name: 'Formularz wyceny' })
+    await expect(form.getByLabel('Od', { exact: true })).toHaveValue(inDays(60))
+    await expect(form.getByLabel('Do', { exact: true })).toHaveValue(inDays(63))
+
+    await offerFrom(page, 'Car Rentals').getByRole('button', { name: /Wynajmij/ }).click()
+    await page.getByRole('link', { name: 'Zaloguj jako klient' }).click()
+
+    await expect(page).toHaveURL(new RegExp(`${link.replace(/[?]/g, '\\?').replaceAll(',', '(,|%2C)')}$`))
+    await expect(page.getByText('To wyniki z linku w mailu.')).toBeVisible()
   })
 
   test('zalogowany klient wynajmuje auto prosto z linku', async ({ page }) => {

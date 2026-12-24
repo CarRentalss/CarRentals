@@ -40,7 +40,7 @@ public static class EmailTemplates
         "Wynajem potwierdzony",
         $"Twój wynajem auta {d.Car} jest potwierdzony.",
         string.IsNullOrWhiteSpace(rentalsUrl)
-            ? "Auto czeka na Ciebie w wybranym terminie. Szczegóły i zgłoszenie zwrotu znajdziesz w zakładce Moje wynajmy."
+            ? "Auto czeka na Ciebie w wybranym terminie. Szczegóły i zgłoszenie zwrotu znajdziesz w zakładce Moje wypożyczenia."
             : $"Auto czeka na Ciebie w wybranym terminie. Wynajmem zarządzasz i zwrot zgłaszasz tutaj: {rentalsUrl.Trim()}");
 
     public static EmailMessage RentalRejected(RentalEmailData d) => Build(
@@ -61,7 +61,7 @@ public static class EmailTemplates
         "Przypomnienie o zwrocie",
         $"Jutro kończy się Twój wynajem auta {d.Car}.",
         string.IsNullOrWhiteSpace(rentalsUrl)
-            ? "Zwrot zgłosisz w zakładce Moje wynajmy. Potem pracownik obejrzy auto i potwierdzi zwrot."
+            ? "Zwrot zgłosisz w zakładce Moje wypożyczenia. Potem pracownik obejrzy auto i potwierdzi zwrot."
             : $"Zwrot zgłosisz tutaj: {rentalsUrl.Trim()} Potem pracownik obejrzy auto i potwierdzi zwrot.");
 
     /// <param name="d">Dane wynajmu.</param>
