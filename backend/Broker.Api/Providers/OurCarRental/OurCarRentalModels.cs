@@ -42,10 +42,10 @@ internal sealed record OurOfferDto(
 internal sealed record OurCreateRentalDto(Guid OfferId, string FirstName, string LastName, string Email);
 
 /// <summary>Odpowiedź 202 z POST /api/v1/rentals i 200 z POST /api/v1/rentals/{id}/return.</summary>
-internal sealed record OurRentalChangedDto(Guid RentalId, RentalStatus Status);
+internal sealed record OurRentalChangedDto(Guid RentalId, RentalStatus Status, decimal? TotalPrice = null);
 
 /// <summary>GET /api/v1/rentals/{id}.</summary>
-internal sealed record OurRentalStatusDto(Guid RentalId, RentalStatus Status, string? Reason);
+internal sealed record OurRentalStatusDto(Guid RentalId, RentalStatus Status, string? Reason, decimal? TotalPrice = null);
 
 /// <summary>Body POST /api/v1/rentals/{id}/return.</summary>
 internal sealed record OurReturnDto(string Email);

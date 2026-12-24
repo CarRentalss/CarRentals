@@ -174,6 +174,30 @@ public class RentalsEndpointTests
     }
 
     [Fact]
+    public async Task RequestReturn_BeforeEndDate_LowersPriceToActualDays()
+    {
+        // Oferta z TestApi: 10.11 - 13.11, 3 dni po 180 zł. Klient oddaje auto 11.11.
+        await using var factory = new CarRentalApiFactory();
+        var client = factory.CreateBrokerClient();
+        var rentalId = await TestApi.CreateConfirmedRentalAsync(factory, client);
+        factory.Clock.Advance(new DateTimeOffset(2026, 11, 11, 12, 0, 0, TimeSpan.Zero) - factory.Clock.GetUtcNow());
+
+        var response = await client.PostAsJsonAsync($"/api/v1/rentals/{rentalId}/return", new { email = "jan.kowalski@example.com" });
+
+        var body = await response.Content.ReadFromJsonAsync<RentalStatusChangedResponse>(CarRentalApiFactory.Json);
+        Assert.Equal(180m, body!.TotalPrice);
+        var status = await client.GetFromJsonAsync<RentalStatusResponse>($"/api/v1/rentals/{rentalId}", CarRentalApiFactory.Json);
+        Assert.Equal(180m, status!.TotalPrice);
+        Assert.Contains("180,00", factory.Emails.Sent.Last().PlainText, StringComparison.Ordinal);
+
+        // Pracownik widzi obie ceny
+        var details = await factory.CreateEmployeeClient()
+            .GetFromJsonAsync<EmployeeRentalDetails>($"/api/v1/employee/rentals/{rentalId}", CarRentalApiFactory.Json);
+        Assert.Equal(180m, details!.TotalPrice);
+        Assert.Equal(540m, details.OfferPrice);
+    }
+
+    [Fact]
     public async Task RequestReturn_ConfirmedRental_SendsReturnRequestedEmail()
     {
         await using var factory = new CarRentalApiFactory();

@@ -24,7 +24,7 @@ export function MyRentalsPage() {
     try {
       const updated = await requestReturn(rental.rentalId)
       setData((data ?? []).map((r) => (r.rentalId === updated.rentalId ? updated : r)))
-      setMessage(returnMessage(updated.carLabel, updated.status))
+      setMessage(returnMessage(rental, updated))
     } catch (err) {
       setActionError(errorMessage(err))
     } finally {

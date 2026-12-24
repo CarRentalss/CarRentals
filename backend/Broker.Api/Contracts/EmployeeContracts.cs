@@ -39,6 +39,7 @@ public sealed record EmployeeRentalDetails(
     RentalStatus Status,
     string? Reason,
     decimal TotalPrice,
+    decimal? OfferPrice,
     string BrokerName,
     DateTime CreatedAt,
     DateTime? ReturnRequestedAt,

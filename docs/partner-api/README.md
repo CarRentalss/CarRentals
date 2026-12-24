@@ -46,7 +46,7 @@ Inne języki (Java, Python, Go): ten sam adres wklejacie do OpenAPI Generatora.
 2. `POST /api/v1/offers`: cena dla auta, kierowcy i terminu. Oferta jest ważna 10 minut (`expiresAt`, UTC).
 3. `POST /api/v1/rentals`: wniosek. Odpowiedź 202 i status `Pending`.
 4. `GET /api/v1/rentals/{rentalId}`: pytacie co kilka sekund. Zwykle po około 10 s jest `Confirmed` albo `Rejected` z powodem w `reason`.
-5. `POST /api/v1/rentals/{rentalId}/return`: zgłoszenie zwrotu z emailem klienta. Status `ReturnRequested`, a po odbiorze auta przez naszego pracownika `Completed`.
+5. `POST /api/v1/rentals/{rentalId}/return`: zgłoszenie zwrotu z emailem klienta. Status `ReturnRequested`, a po odbiorze auta przez naszego pracownika `Completed`. Gdy auto wraca przed końcem terminu, liczymy faktyczne dni (co najmniej 1), więc `totalPrice` w odpowiedzi jest niższe niż w ofercie. Weźcie cenę stąd, bo taka jest na fakturze.
 
 Maile do klienta (potwierdzenie, zwrot, faktura PDF) wysyłamy my, na adres z wniosku.
 

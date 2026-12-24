@@ -347,6 +347,16 @@ export function createRental(session, body) {
   return toRentalResponse(rental)
 }
 
+/**
+ * Wcześniejszy zwrot: płatne są faktyczne dni, co najmniej jeden i nie więcej niż w umowie.
+ * Tak samo liczy Rental.SettlePrice w Car Rental API.
+ */
+function settledPrice(world, { startDate, endDate, totalPrice }) {
+  const planned = daysBetween(startDate, endDate)
+  const used = Math.min(Math.max(daysBetween(startDate, day(world, 0)), 1), planned)
+  return Math.round((totalPrice / planned) * used * 100) / 100
+}
+
 /** Dopisuje wynajem u Brokera, a gdy auto jest nasze, to też w naszej wypożyczalni. */
 function addRental(world, { car, customer, status, owner, reason = null, startDate, endDate, totalPrice, createdAt = now(world), brokerName = 'OurBroker', ...rest }) {
   const providerRentalId = randomUUID()
@@ -362,6 +372,7 @@ function addRental(world, { car, customer, status, owner, reason = null, startDa
       status,
       reason,
       totalPrice,
+      offerPrice: rest.offerPrice ?? totalPrice,
       brokerName,
       createdAt: iso(createdAt),
       returnRequestedAt: rest.returnRequestedAt ?? null,
@@ -416,6 +427,7 @@ function refresh(world, rental) {
   if (!source || source.status === rental.status) return
   rental.status = source.status
   rental.reason = source.reason
+  rental.totalPrice = source.totalPrice
   rental.updatedAt = iso(now(world))
 }
 
@@ -444,6 +456,8 @@ export function requestReturn(session, rentalId) {
   if (source) {
     source.status = 'ReturnRequested'
     source.returnRequestedAt = iso(now(world))
+    source.totalPrice = settledPrice(world, source)
+    rental.totalPrice = source.totalPrice
   }
   // U prowadzącego zwrot kończy wynajem od razu, bez odbioru przez pracownika
   rental.status = source ? 'ReturnRequested' : 'Completed'
@@ -596,8 +610,8 @@ function seed(world) {
     attachment: { contentType: 'application/pdf', fileName: 'protokol.pdf', data: Buffer.from('%PDF-1.4\n%%EOF\n') },
   })
 
-  // Klientka brokera innej grupy: pracownik widzi ją w panelu, a Jan w swoich wypożyczeniach nie
-  addRental(world, { ...ewa, car: findCar('our', 9), ...term(-4, 1), status: 'ReturnRequested', totalPrice: 1900, returnRequestedAt: iso(at(0)), brokerName: 'OtherGroupBroker' })
+  // Klientka brokera innej grupy oddaje BMW dzień wcześniej, więc płaci za 4 dni z 5. Pracownik widzi ją w panelu, a Jan w swoich wypożyczeniach nie
+  addRental(world, { ...ewa, car: findCar('our', 9), ...term(-4, 1), status: 'ReturnRequested', totalPrice: 1520, offerPrice: 1900, returnRequestedAt: iso(at(0)), brokerName: 'OtherGroupBroker' })
   addRental(world, { ...ewa, car: findCar('our', 12), ...term(5, 7), status: 'Pending', totalPrice: 260, brokerName: 'OtherGroupBroker' })
   // Ten wniosek czeka do końca testu, żeby w panelu zawsze był ktoś ze statusem Pending
   world.companyRentals.at(-1).stuck = true

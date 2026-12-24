@@ -79,6 +79,12 @@ function RentalInfo({ rental }: { rental: EmployeeRentalDetails }) {
         <dd>
           {formatDate(rental.startDate)} – {formatDate(rental.endDate)}
         </dd>
+        {rental.offerPrice !== null && rental.offerPrice > rental.totalPrice && (
+          <>
+            <dt>Cena z oferty</dt>
+            <dd>{formatMoney(rental.offerPrice)}, auto oddane wcześniej, więc klient płaci za faktyczne dni</dd>
+          </>
+        )}
         <dt>Miejsce</dt>
         <dd>{rental.location}</dd>
         <dt>Broker</dt>

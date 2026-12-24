@@ -43,6 +43,7 @@ const details: EmployeeRentalDetails = {
   status: 'ReturnRequested',
   reason: null,
   totalPrice: 645,
+  offerPrice: 645,
   brokerName: 'OurBroker',
   createdAt: '2026-11-16T17:00:00Z',
   returnRequestedAt: '2026-11-16T17:30:00Z',
@@ -126,6 +127,23 @@ describe('Panel pracownika', () => {
     const form = init.body as FormData
     expect(form.get('note')).toBe('Auto czyste.')
     expect((form.get('file') as File).name).toBe('zwrot.png')
+  })
+
+  it.each([
+    ['wcześniejszy zwrot pokazuje cenę z oferty', 215, true],
+    ['zwrot w terminie nie powtarza ceny', 645, false],
+  ])('szczegóły: %s', async (_name, totalPrice, shown) => {
+    mockFetch((url) => {
+      if (url.pathname === '/api/v1/auth/me') return jsonResponse(employeeMe)
+      return jsonResponse({ ...details, totalPrice })
+    })
+    renderWithRouter(<EmployeeRentalDetailsPage />, {
+      path: '/employee/rentals/:rentalId',
+      route: `/employee/rentals/${rentalId}`,
+    })
+
+    expect(await screen.findByText('Kwota')).toBeInTheDocument()
+    expect(screen.queryByText('Cena z oferty') !== null).toBe(shown)
   })
 
   it('szczegóły: za mała notatka i brak pliku blokują wysyłkę', async () => {

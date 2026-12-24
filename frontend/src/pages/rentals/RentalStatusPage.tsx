@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getMyRental, requestReturn } from '../../api/broker'
 import { errorMessage } from '../../api/client'
+import type { RentalResponse } from '../../api/types'
 import { usePolledApi } from '../../api/usePolledApi'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { LoginAgain } from '../../components/LoginAgain'
@@ -18,13 +19,13 @@ export function RentalStatusPage() {
   const [returnError, setReturnError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
-  async function onReturn() {
+  async function onReturn(before: RentalResponse) {
     setReturning(true)
     setReturnError(null)
     try {
       const updated = await requestReturn(rentalId)
       setData(updated)
-      setMessage(returnMessage(updated.carLabel, updated.status))
+      setMessage(returnMessage(before, updated))
     } catch (err) {
       setReturnError(errorMessage(err))
     } finally {
@@ -88,7 +89,7 @@ export function RentalStatusPage() {
           <ErrorMessage message={returnError} />
           <div className="actions">
             {rental.canRequestReturn && (
-              <button type="button" className="btn btn--primary" disabled={returning} onClick={() => void onReturn()}>
+              <button type="button" className="btn btn--primary" disabled={returning} onClick={() => void onReturn(rental)}>
                 {returning ? 'Zgłaszamy…' : 'Zgłoś zwrot'}
               </button>
             )}

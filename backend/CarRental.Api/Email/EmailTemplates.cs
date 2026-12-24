@@ -16,6 +16,9 @@ public sealed record RentalEmailData(
     RentalStatus Status,
     string? Reason)
 {
+    /// <summary>Cena z oferty, gdy klient oddał auto wcześniej i płaci mniej. W innych przypadkach null.</summary>
+    public decimal? PriceBeforeEarlyReturn { get; init; }
+
     public static RentalEmailData From(Rental rental) => new(
         rental.Id,
         rental.Email,
@@ -25,7 +28,10 @@ public sealed record RentalEmailData(
         rental.EndDate,
         rental.TotalPrice,
         rental.Status,
-        rental.Reason);
+        rental.Reason)
+    {
+        PriceBeforeEarlyReturn = rental.Offer is { } offer && offer.TotalPrice > rental.TotalPrice ? offer.TotalPrice : null,
+    };
 }
 
 /// <summary>Proste szablony maili po polsku. Dane od klienta zawsze przez HtmlEncode.</summary>
@@ -53,7 +59,7 @@ public static class EmailTemplates
         d,
         "Zgłoszenie zwrotu przyjęte",
         $"Przyjęliśmy zgłoszenie zwrotu auta {d.Car}.",
-        "Wynajem trwa do chwili, gdy pracownik obejrzy auto i potwierdzi zwrot. Wtedy dostaniesz kolejną wiadomość.");
+        EarlyReturnNote(d) + "Pracownik obejrzy auto i potwierdzi zwrot. Wtedy dostaniesz kolejną wiadomość z fakturą.");
 
     /// <summary>Mail okresowy: dzień przed końcem wynajmu (ReturnReminderService).</summary>
     public static EmailMessage ReturnReminder(RentalEmailData d, string? rentalsUrl = null) => Build(
@@ -70,18 +76,25 @@ public static class EmailTemplates
         d,
         "Zwrot auta potwierdzony",
         $"Pracownik potwierdził zwrot auta {d.Car}. Wynajem jest zakończony.",
-        invoice is null
+        EarlyReturnNote(d) + (invoice is null
             ? "Dziękujemy, że skorzystałeś z naszej wypożyczalni."
-            : "Fakturę za wynajem znajdziesz w załączniku. Dziękujemy, że skorzystałeś z naszej wypożyczalni.") with
+            : "Fakturę za wynajem znajdziesz w załączniku. Dziękujemy, że skorzystałeś z naszej wypożyczalni.")) with
     {
         Attachment = invoice,
     };
+
+    // Bez tego zdania klient widziałby inną cenę niż w ofercie i nie wiedział dlaczego
+    private static string EarlyReturnNote(RentalEmailData d) => d.PriceBeforeEarlyReturn is { } before
+        ? $"Auto wraca przed końcem terminu, więc płacisz tylko za faktyczne dni (co najmniej jeden): {Money(d.TotalPrice)} zamiast {Money(before)}. "
+        : string.Empty;
+
+    private static string Money(decimal amount) => amount.ToString("N2", Pl) + " PLN";
 
     private static EmailMessage Build(RentalEmailData d, string title, string lead, string footer)
     {
         var subject = $"Car Rentals: {title} ({d.Car})";
         var dates = $"{d.StartDate.ToString("d MMMM yyyy", Pl)} - {d.EndDate.ToString("d MMMM yyyy", Pl)}";
-        var price = d.TotalPrice.ToString("N2", Pl) + " PLN";
+        var price = Money(d.TotalPrice);
         var number = d.RentalId.ToString();
 
         string E(string s) => WebUtility.HtmlEncode(s);

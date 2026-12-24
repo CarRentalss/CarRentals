@@ -80,6 +80,22 @@ describe('Moje wypożyczenia', () => {
     expect(((call[1] as RequestInit).headers as Record<string, string>)['X-CSRF']).toBe('1')
   })
 
+  it('wcześniejszy zwrot zmienia kwotę i mówi, ile było w ofercie', async () => {
+    mockFetch((url, init) => {
+      if (url.pathname === '/api/v1/auth/me') return jsonResponse(customerMe)
+      if (url.pathname === '/api/v1/rentals') return jsonResponse([rental({})])
+      if (url.pathname === '/api/v1/rentals/r1/return' && init.method === 'POST')
+        return jsonResponse(rental({ status: 'ReturnRequested', canRequestReturn: false, totalPrice: 215 }))
+      return jsonResponse({ title: 'Nie ma' }, 404)
+    })
+    renderWithRouter(<MyRentalsPage />, { path: '/rentals', route: '/rentals' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Zgłoś zwrot: Toyota Corolla 2022' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Płacisz tylko za faktyczne dni: 215,00 zł zamiast 645,00 zł.')
+    expect(screen.getByText('215,00 zł')).toBeInTheDocument()
+  })
+
   it('pusta lista pokazuje link do wyszukiwarki', async () => {
     mockFetch((url) => {
       if (url.pathname === '/api/v1/auth/me') return jsonResponse(customerMe)

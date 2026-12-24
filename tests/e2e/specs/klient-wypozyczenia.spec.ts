@@ -41,11 +41,16 @@ test.describe('Klient: moje wypożyczenia', () => {
 
     await expect(page.getByRole('status')).toContainText('Zgłosiliśmy zwrot: Toyota Corolla 2022.')
     await expect(rentalOf(page, 'Toyota Corolla 2022')).toContainText('Zwrot zgłoszony')
+
+    // Auto wraca po pierwszym z czterech dni, więc klient płaci za jeden dzień
+    await expect(page.getByRole('status')).toContainText('Płacisz tylko za faktyczne dni: 180,00 zł zamiast 720,00 zł.')
+    await expect(rentalOf(page, 'Toyota Corolla 2022')).toContainText('180,00 zł')
     await expect(page.getByRole('button', { name: /^Zgłoś zwrot/ })).toHaveCount(0)
 
     // Status jest zapisany na serwerze, a nie tylko na ekranie
     await page.reload()
     await expect(rentalOf(page, 'Toyota Corolla 2022')).toContainText('Zwrot zgłoszony')
+    await expect(rentalOf(page, 'Toyota Corolla 2022')).toContainText('180,00 zł')
   })
 
   test('szczegóły wypożyczenia pokazują wypożyczalnię, termin, kwotę i numer', async ({ page }) => {

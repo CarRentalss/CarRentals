@@ -234,7 +234,7 @@ Lokalnie klucz drugiej grupy to `dev-other-group-key-change-me` (tylko Developme
 - Zgłoszenie zwrotu nie kończy wynajmu. Kończy go pracownik, gdy potwierdzi odbiór z notatką i zdjęciem albo PDF-em.
 - Profil trzyma datę urodzenia i datę prawa jazdy, a nie wiek i staż, bo te się zmieniają. Wiek i staż liczymy na dzień wyceny.
 - Katalog aut Broker trzyma w cache (do 30 minut), więc dostępność sprawdza dopiero wycena.
-- Cena końcowa przy wcześniejszym zwrocie i sposób odbioru auta: nasza propozycja to cena za faktyczne dni wynajmu, minimum 1 dzień. Pytamy prowadzącego na zajęciach.
+- Wcześniejszy zwrot: klient płaci za faktyczne dni (cena dzienna plus ubezpieczenie), co najmniej za jeden. Liczy się dzień, w którym klient zgłosił zwrot, a nie dzień odbioru przez pracownika. Zwrot po terminie nie podnosi ceny.
 
 ## Wzorce w kodzie
 

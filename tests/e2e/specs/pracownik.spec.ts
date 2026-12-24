@@ -29,7 +29,7 @@ test.describe('Pracownik: panel wypożyczeń', () => {
     await expect(rental).toContainText('ewa.zielinska@example.com')
     await expect(rental).toContainText(/\d{2}\.\d{2}\.\d{4} – \d{2}\.\d{2}\.\d{4}/)
     await expect(rental).toContainText('Do odbioru')
-    await expect(rental).toContainText('1900,00 zł')
+    await expect(rental).toContainText('1520,00 zł')
     await expect(row(page, 'Opel Corsa (2021)')).toContainText('Oczekuje na potwierdzenie')
   })
 
@@ -66,7 +66,8 @@ test.describe('Pracownik: panel wypożyczeń', () => {
     await expect(main).toContainText('Ewa Zielińska (ewa.zielinska@example.com)')
     await expect(main).toContainText('Warszawa')
     await expect(main).toContainText('OtherGroupBroker')
-    await expect(main).toContainText('1900,00 zł')
+    await expect(main).toContainText('1520,00 zł')
+    await expect(page.locator('dt:text-is("Cena z oferty") + dd')).toContainText('1900,00 zł')
     await expect(page.locator('dt:text-is("Zgłoszenie zwrotu") + dd')).toContainText(/\d{2}:\d{2}/)
   })
 
